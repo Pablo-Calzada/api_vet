@@ -1,17 +1,44 @@
-# api_vet
+# API Vet - NUTRICIONE Core
 
-A new Flutter project.
+Backend RESTful desarrollado en Laravel para la aplicación de nutrición animal de Hastatupunto S.L [cite: 2026-02-04]. Este sistema gestiona una base de datos de formulación diseñada para superar a la competencia en precisión y rigor, basándose en los estándares más fiables (USDA, BEDCA, FEDIAF, NRC) [cite: 2026-02-04].
 
-## Getting Started
+## 📋 Requisitos Previos
 
-This project is a starting point for a Flutter application.
+Asegúrate de tener instalados los siguientes componentes en tu entorno local antes de iniciar:
+* **PHP** >= 8.2
+* **Composer**
+* **PostgreSQL** (Motor de base de datos requerido para máxima precisión decimal)
+* **Git**
 
-A few resources to get you started if this is your first Flutter project:
+## 🚀 Guía de Instalación
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Sigue estos pasos paso a paso para levantar el proyecto en tu máquina local:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. **Clonar el repositorio:**
+   ``
+   bash
+   git clone [https://github.com/Pablo-Calzada/api_vet.git](https://github.com/Pablo-Calzada/api_vet.git)
+   cd api_vet
+
+2. **Instalar dependencias**
+    composer install
+
+3. **Configuración de variables**
+    cp .env.example .env
+
+4. **Configurar la BBDD**
+    DB_CONNECTION=pgsql
+    DB_HOST=192.168.1.123
+    DB_PORT=5432
+    DB_DATABASE=nutricione_utf8
+    DB_USERNAME=postgres
+    DB_PASSWORD=CarlosNutricione
+
+5. **Generar la clave de la app**
+    php artisan key:generate
+
+6. **Ejecutar migraciones**
+    php artisan migrate
+
+7. **Levantar el servidor**
+    php artisan serve --host=0.0.0.0 --port=8000
