@@ -2,24 +2,38 @@ import 'api_service.dart';
 import '../models/ingredient.dart';
 
 class IngredientService {
-    static Future<List<Ingredient>> getIngredients() async {
-        try {
-            // Hacemos la petición Get a nuestro a endpoint de Laravel
-            final response = await ApiService.instance.get('/ingredients');
-
-            if (response.statusCode == 200) {
-                // Extraemos la lista de datos del JSON
-                List<dynamic> data = response.data['data'];
-
-                print('DATOS CRUDOS DE LARAVEL: $data');
-
-                // Mapeamos cada elemento JSON a nuestro modelo de Dart
-                return data.map((json) => Ingredient.fromJson(json)).toList();
-            }
-            return [];
-        } catch (e) {
-            print('Error al obtener ingredientes: $e');
-            return [];
+  static Future<List<Ingredient>> getIngredients() async {
+    try {
+      print('==================================================');
+      print('🚀 LLAMANDO A LA BASE DE DATOS (/ingredients)...');
+      
+      final response = await ApiService.instance.get('/ingredients');
+      
+      print('✅ RESPUESTA DEL SERVIDOR: STATUS ${response.statusCode}');
+      
+      if (response.statusCode == 200) {
+        List<dynamic> data = response.data['data'] ?? response.data;
+        print('📦 ALIMENTOS ENCONTRADOS EN LA BBDD: ${data.length}');
+        
+        List<Ingredient> ingredients = [];
+        
+        for (var json in data) {
+          try {
+            ingredients.add(Ingredient.fromJson(json));
+          } catch (e) {
+            print('❌ ERROR LEYENDO UN INGREDIENTE: $e'); 
+          }
         }
+        print('==================================================');
+        return ingredients;
+      }
+      return [];
+    } catch (e) {
+      print('==================================================');
+      print('🚨 ERROR CRÍTICO DE RED (¿Está el servidor encendido y accesible?)');
+      print(e.toString());
+      print('==================================================');
+      return [];
     }
+  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/pet.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
+import 'add_patient_screen.dart';
 
 class PatientsScreen extends StatefulWidget {
   const PatientsScreen({super.key});
@@ -46,10 +47,19 @@ class _PatientsScreenState extends State<PatientsScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppTheme.gold,
         child: const Icon(Icons.add, color: AppTheme.black),
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Próximamente: Añadir paciente', style: TextStyle(color: AppTheme.black)), backgroundColor: AppTheme.gold),
+        onPressed: () async {
+          // Viajamos al formulario y esperamos la respuesta
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddPatientScreen()),
           );
+          
+          // Si el resultado es true (se guardó con éxito), recargamos la lista
+          if (result == true) {
+            setState(() {
+              _petsFuture = PetService.getPets();
+            });
+          }
         },
       ),
       body: FutureBuilder<List<Pet>>(

@@ -3,7 +3,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
 import 'patients_screen.dart';
-import 'ingredients_screen.dart';
+import 'ingredients_screen.dart'; 
+import 'formulator_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -56,7 +57,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(builder: (context) => const IngredientsScreen()));
             }),
-            _buildDrawerItem(Icons.calculate, 'Formulador', () => Navigator.pop(context)),
+            // --- MENÚ LATERAL ACTUALIZADO ---
+            _buildDrawerItem(Icons.calculate, 'Formulador', () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const FormulatorScreen()));
+            }),
             const Spacer(),
             const Divider(color: AppTheme.gold),
             _buildDrawerItem(Icons.settings, 'Configuración', () => Navigator.pop(context)),
@@ -108,17 +113,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
             const SizedBox(height: 16),
 
-            // BOTÓN 3: FORMULADOR 
+            // --- BOTÓN 3: FORMULADOR (¡YA ESTÁ ACTIVO!) ---
             _buildDashboardCard(
               context,
               title: 'FORMULADOR DE DIETAS',
-              subtitle: 'Creación de recetas (Próximamente)',
+              subtitle: 'Creación de recetas',
               icon: Icons.calculate,
-              isDisabled: true,
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Módulo en construcción', style: TextStyle(color: AppTheme.black)), backgroundColor: AppTheme.gold),
-                );
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const FormulatorScreen()));
               },
             ),
           ],
@@ -136,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Widget para los botones grandes del Dashboard
+  // Widget PREMIUM para los botones grandes del Dashboard
   Widget _buildDashboardCard(BuildContext context, {required String title, required String subtitle, required IconData icon, required VoidCallback onTap, bool isDisabled = false}) {
     return InkWell(
       onTap: onTap,
