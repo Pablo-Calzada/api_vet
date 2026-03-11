@@ -3,6 +3,7 @@ import '../models/pet.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'add_patient_screen.dart';
+import 'pet_detail_screen.dart';
 
 class PatientsScreen extends StatefulWidget {
   const PatientsScreen({super.key});
@@ -97,7 +98,13 @@ class _PatientsScreenState extends State<PatientsScreen> {
                   subtitle: Text('${pet.breed} • ${pet.weight} kg', style: const TextStyle(color: AppTheme.white)),
                   trailing: const Icon(Icons.arrow_forward_ios, color: AppTheme.gold, size: 16),
                   onTap: () {
-                 
+                    // ¡AQUÍ ESTÁ LA MAGIA! Navegamos a la ficha del paciente
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => PetDetailScreen(pet: pet),
+                      ),
+                    );
                   },
                 ),
               );

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/ingredient.dart';
 import '../services/ingredient_service.dart';
-import '../theme/app_theme.dart';
 
 class IngredientSearchScreen extends StatefulWidget {
-  const IngredientSearchScreen({super.key});
+  const IngredientSearchScreen({Key? key}) : super(key: key);
 
   @override
   State<IngredientSearchScreen> createState() => _IngredientSearchScreenState();
@@ -21,90 +20,75 @@ class _IngredientSearchScreenState extends State<IngredientSearchScreen> {
     _loadIngredients();
   }
 
-  void _loadIngredients() async {
-    final ingredients = await IngredientService.getIngredients();
-    if (!mounted) return;
-    setState(() {
-      _allIngredients = ingredients;
-      _filteredIngredients = ingredients;
-      _isLoading = false;
-    });
-  }
-
-  // Función experta para quitar tildes y facilitar la búsqueda
-  String _normalizeText(String text) {
-    String normalized = text.toLowerCase();
-    const withDia = 'áéíóúüñ';
-    const withoutDia = 'aeiouun';
-    for (int i = 0; i < withDia.length; i++) {
-      normalized = normalized.replaceAll(withDia[i], withoutDia[i]);
+  Future<void> _loadIngredients() async {
+    try {
+      final ingredients = await IngredientService.getIngredients();
+      setState(() {
+        _allIngredients = ingredients;
+        _filteredIngredients = ingredients;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
     }
-    return normalized;
   }
 
   void _filterIngredients(String query) {
     setState(() {
-      if (query.isEmpty) {
-        _filteredIngredients = _allIngredients;
-      } else {
-        final normalizedQuery = _normalizeText(query);
-        _filteredIngredients = _allIngredients.where((ing) {
-          final normalizedName = _normalizeText(ing.name);
-          return normalizedName.contains(normalizedQuery);
-        }).toList();
-      }
+      _filteredIngredients = _allIngredients
+          .where((ing) => ing.name.toLowerCase().contains(query.toLowerCase()))
+          .toList();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.black,
+      backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
-        title: const Text('Buscar Ingrediente', style: TextStyle(color: AppTheme.black, fontWeight: FontWeight.bold)),
-        backgroundColor: AppTheme.gold,
-        iconTheme: const IconThemeData(color: AppTheme.black),
+        backgroundColor: Colors.amber,
+        title: const Text('Buscar Ingrediente', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(12.0),
             child: TextField(
               onChanged: _filterIngredients,
-              style: const TextStyle(color: AppTheme.white),
+              style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Ej. Pechuga de pollo, higado, ciervo...',
-                hintStyle: const TextStyle(color: Colors.white54),
-                prefixIcon: const Icon(Icons.search, color: AppTheme.gold),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Colors.white24),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppTheme.gold),
-                ),
+                hintText: 'Ej. Pechuga de pollo, hígado, ciervo...',
+                hintStyle: const TextStyle(color: Colors.grey),
+                prefixIcon: const Icon(Icons.search, color: Colors.amber),
                 filled: true,
-                fillColor: AppTheme.grey,
+                fillColor: const Color(0xFF1E1E1E),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
+                ? const Center(child: CircularProgressIndicator(color: Colors.amber))
                 : _filteredIngredients.isEmpty
-                    ? const Center(child: Text('No se encontraron ingredientes.', style: TextStyle(color: Colors.white54)))
+                    ? const Center(
+                        child: Text('No se encontraron ingredientes.', style: TextStyle(color: Colors.grey)))
                     : ListView.builder(
                         itemCount: _filteredIngredients.length,
                         itemBuilder: (context, index) {
-                          final ing = _filteredIngredients[index];
+                          final ingredient = _filteredIngredients[index];
                           return ListTile(
-                            title: Text(ing.name, style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold)),
-                            subtitle: Text('${ing.calories} kcal / 100g', style: const TextStyle(color: Colors.white70)),
-                            trailing: const Icon(Icons.add_circle_outline, color: AppTheme.gold),
-                            onTap: () {
-                              Navigator.pop(context, ing); 
-                            },
+                            title: Text(ingredient.name, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+                            subtitle: Text('${ingredient.calories.toStringAsFixed(1)} kcal / 100g', style: const TextStyle(color: Colors.grey)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.add_circle_outline, color: Colors.amber),
+                              onPressed: () {
+                                Navigator.pop(context, ingredient);
+                              },
+                            ),
                           );
                         },
                       ),

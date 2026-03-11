@@ -1,198 +1,253 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
+import 'dart:math'; // Necesario para la fórmula matemática exponencial (pow)
 import '../models/ingredient.dart';
-import 'ingredient_search_screen.dart'; 
+import 'ingredient_search_screen.dart';
 
-// Pequeño modelo local para saber cuántos gramos hemos echado de cada ingrediente
+// EL MOLDE DE LA RECETA
 class RecipeItem {
   final Ingredient ingredient;
   final double grams;
 
   RecipeItem({required this.ingredient, required this.grams});
+
+  double calculate(double valuePer100g) {
+    return (valuePer100g * grams) / 100;
+  }
 }
 
 class FormulatorScreen extends StatefulWidget {
-  const FormulatorScreen({super.key});
+  const FormulatorScreen({Key? key}) : super(key: key);
 
   @override
   State<FormulatorScreen> createState() => _FormulatorScreenState();
 }
 
 class _FormulatorScreenState extends State<FormulatorScreen> {
-  // Aquí guardaremos los ingredientes de nuestro "bol"
-  final List<RecipeItem> _recipeItems = [];
+  List<RecipeItem> currentRecipe = [];
+  
+  // VARIABLE PARA EL PESO DEL PERRO
+  double dogWeight = 0.0;
+  TextEditingController weightController = TextEditingController();
 
-  // Cálculos matemáticos en tiempo real basados en los 100g de la base de datos
-  double get _totalGrams => _recipeItems.fold(0, (sum, item) => sum + item.grams);
-  double get _totalKcal => _recipeItems.fold(0, (sum, item) => sum + (item.ingredient.calories * item.grams / 100));
-  double get _totalProtein => _recipeItems.fold(0, (sum, item) => sum + (item.ingredient.crudeProtein * item.grams / 100));
-  double get _totalFat => _recipeItems.fold(0, (sum, item) => sum + (item.ingredient.crudeFat * item.grams / 100));
+  double get _totalGrams => currentRecipe.fold(0, (sum, item) => sum + item.grams);
+  double get _totalKcal => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.calories));
+  double get _totalProtein => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.crudeProtein));
+  double get _totalFat => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.crudeFat));
 
-  void _openIngredientSearch() async {
-    // 1. Abrimos el buscador y esperamos a que el usuario elija
-    final selectedIngredient = await Navigator.push<Ingredient>(
+  // Fórmula RER: 70 * (Peso en kg ^ 0.75)
+  double get _targetKcal {
+    if (dogWeight <= 0) return 0.0;
+    return (70 * pow(dogWeight, 0.75)).toDouble(); 
+  }
+
+  void _showGramsDialog(Ingredient ingredient) {
+    TextEditingController gramsController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1E1E1E),
+          title: Text(
+            'Añadir ${ingredient.name}',
+            style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold),
+          ),
+          content: TextField(
+            controller: gramsController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(color: Colors.white, fontSize: 18),
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Cantidad en gramos (g)',
+              labelStyle: TextStyle(color: Colors.grey),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.amber)),
+              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.amber, width: 2)),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
+              onPressed: () {
+                double grams = double.tryParse(gramsController.text.replaceAll(',', '.')) ?? 0.0;
+                if (grams > 0) {
+                  setState(() {
+                    currentRecipe.add(RecipeItem(ingredient: ingredient, grams: grams));
+                  });
+                  Navigator.pop(context);
+                }
+              },
+              child: const Text('Añadir', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _navigateAndAddIngredient() async {
+    final Ingredient? selectedIngredient = await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const IngredientSearchScreen()),
     );
 
-    // 2. Si eligió uno, le preguntamos los gramos
-    if (selectedIngredient != null && mounted) {
+    if (selectedIngredient != null) {
       _showGramsDialog(selectedIngredient);
     }
-  }
-
-  void _showGramsDialog(Ingredient ingredient) {
-    final TextEditingController gramsController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.grey,
-        title: Text('Añadir ${ingredient.name}', style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: gramsController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: AppTheme.white),
-          decoration: const InputDecoration(
-            labelText: 'Cantidad en gramos (g)',
-            labelStyle: TextStyle(color: Colors.white54),
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.gold)),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('CANCELAR', style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.gold, foregroundColor: AppTheme.black),
-            onPressed: () {
-              final grams = double.tryParse(gramsController.text.replaceAll(',', '.')) ?? 0.0;
-              if (grams > 0) {
-                setState(() {
-                  _recipeItems.add(RecipeItem(ingredient: ingredient, grams: grams));
-                });
-                Navigator.pop(context); // Cerramos el diálogo
-              }
-            },
-            child: const Text('AÑADIR AL BOL', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _removeIngredient(int index) {
-    setState(() {
-      _recipeItems.removeAt(index);
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.black,
+      backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
-        title: const Text('Formulador de Dietas', style: TextStyle(color: AppTheme.black, fontWeight: FontWeight.bold)),
-        backgroundColor: AppTheme.gold,
-        iconTheme: const IconThemeData(color: AppTheme.black),
+        backgroundColor: Colors.amber,
+        title: const Text('Mesa de Formulación', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Panel Superior: Resumen en tiempo real
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.grey,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.gold.withOpacity(0.5)),
-              ),
+      body: Column(
+        children: [
+
+          // ZONA SUPERIOR: DATOS DEL PACIENTE Y BOTÓN
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                // Cajita para el peso del perro
+                TextField(
+                  controller: weightController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(color: Colors.amber, fontSize: 20, fontWeight: FontWeight.bold),
+                  decoration: InputDecoration(
+                    labelText: 'Peso del animal (kg)',
+                    labelStyle: const TextStyle(color: Colors.grey),
+                    prefixIcon: const Icon(Icons.pets, color: Colors.amber),
+                    filled: true,
+                    fillColor: const Color(0xFF1E1E1E),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      dogWeight = double.tryParse(value.replaceAll(',', '.')) ?? 0.0;
+                    });
+                  },
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: const Icon(Icons.add, color: Colors.black, size: 28),
+                    label: const Text(
+                      'AÑADIR INGREDIENTE',
+                      style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    onPressed: _navigateAndAddIngredient,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          const Divider(color: Colors.white24, thickness: 1),
+
+          // ZONA MEDIA: Lista de ingredientes
+          Expanded(
+            child: currentRecipe.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Tu receta está vacía.\nIntroduce el peso y añade ingredientes.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: currentRecipe.length,
+                    itemBuilder: (context, index) {
+                      final item = currentRecipe[index];
+                      final realCalories = item.calculate(item.ingredient.calories);
+                      final realProtein = item.calculate(item.ingredient.crudeProtein);
+                      
+                      return Card(
+                        color: const Color(0xFF1E1E1E),
+                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: ListTile(
+                          title: Text(item.ingredient.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                            '${item.grams}g  •  ${realCalories.toStringAsFixed(1)} kcal  •  ${realProtein.toStringAsFixed(1)}g Prot', 
+                            style: const TextStyle(color: Colors.amber)
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                            onPressed: () {
+                              setState(() {
+                                currentRecipe.removeAt(index);
+                              });
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+
+          // ZONA INFERIOR: PANEL DE TOTALES
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 30),
+            decoration: const BoxDecoration(
+              color: Color(0xFF1E1E1E),
+              border: Border(top: BorderSide(color: Colors.amber, width: 2)),
+              boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, -5))],
+            ),
+            child: SafeArea(
               child: Column(
                 children: [
-                  const Text('RESUMEN DE LA RECETA', style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 12),
-                  const Divider(color: Colors.white24, height: 1),
-                  const SizedBox(height: 12),
-                  _buildSummaryRow('Peso Total', '${_totalGrams.toStringAsFixed(1)} g'),
-                  _buildSummaryRow('Energía Total', '${_totalKcal.toStringAsFixed(1)} kcal'),
-                  _buildSummaryRow('Proteína Bruta', '${_totalProtein.toStringAsFixed(1)} g'),
-                  _buildSummaryRow('Grasa Bruta', '${_totalFat.toStringAsFixed(1)} g'),
+                  Text(
+                    'OBJETIVO: ${_totalKcal.toStringAsFixed(0)} / ${_targetKcal > 0 ? _targetKcal.toStringAsFixed(0) : "---"} kcal',
+                    style: TextStyle(
+                      color: (_targetKcal > 0 && (_totalKcal >= _targetKcal * 0.95 && _totalKcal <= _targetKcal * 1.05)) 
+                          ? Colors.greenAccent 
+                          : Colors.amber, 
+                      fontWeight: FontWeight.bold, 
+                      letterSpacing: 1.2,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildTotalColumn('PESO TOTAL', '${_totalGrams.toStringAsFixed(0)} g'),
+                      _buildTotalColumn('PROT', '${_totalProtein.toStringAsFixed(1)} g'),
+                      _buildTotalColumn('GRASA', '${_totalFat.toStringAsFixed(1)} g'),
+                    ],
+                  ),
                 ],
               ),
             ),
-            
-            const SizedBox(height: 24),
-            const Text('INGREDIENTES DEL BOL', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-            const SizedBox(height: 8),
-            
-            // Área central: Lista de ingredientes añadidos
-            Expanded(
-              child: _recipeItems.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'El bol está vacío.\nAñade ingredientes para formular.', 
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white38, fontSize: 16)
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: _recipeItems.length,
-                      itemBuilder: (context, index) {
-                        final item = _recipeItems[index];
-                        return Card(
-                          color: AppTheme.grey,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            title: Text(item.ingredient.name, style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold)),
-                            subtitle: Text('${item.grams} g  •  ${(item.ingredient.calories * item.grams / 100).toStringAsFixed(1)} kcal', style: const TextStyle(color: AppTheme.white)),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                              onPressed: () => _removeIngredient(index),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            
-            const SizedBox(height: 16),
-
-            // Botón Inferior: Añadir Ingrediente
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.gold,
-                  foregroundColor: AppTheme.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: const Icon(Icons.add, size: 28),
-                label: const Text('AÑADIR INGREDIENTE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                onPressed: _openIngredientSearch,
-              ),
-            )
-          ],
-        ),
+          )
+        ],
       ),
     );
   }
 
-  Widget _buildSummaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(color: AppTheme.white)),
-          Text(value, style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold)),
-        ],
-      ),
+  Widget _buildTotalColumn(String label, String value) {
+    return Column(
+      children: [
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+      ],
     );
   }
 }
