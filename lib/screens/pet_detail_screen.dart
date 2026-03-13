@@ -4,6 +4,7 @@ import '../models/pet.dart';
 import '../models/nutrition_plan.dart';
 import '../services/nutrition_service.dart';
 import 'formulator_screen.dart';
+import 'diet_detail_screen.dart';
 
 class PetDetailScreen extends StatefulWidget {
   final Pet pet;
@@ -47,6 +48,19 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Text('Opciones para "${plan.name}"', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.visibility, color: Colors.lightBlueAccent),
+                title: const Text('Ver Informe Nutricional', style: TextStyle(color: Colors.white)),
+                onTap: () {
+                  Navigator.pop(context); // Cierra el menú inferior
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => DietDetailScreen(pet: widget.pet, plan: plan),
+                    ),
+                  );
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.edit, color: Colors.amber),
