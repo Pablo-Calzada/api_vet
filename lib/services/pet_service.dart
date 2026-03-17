@@ -2,7 +2,7 @@ import 'api_service.dart';
 import '../models/pet.dart';
 
 class PetService {
-  // 1. Obtener la lista de pacientes
+  // 1. Obtener la lista de pacientes (Mantenemos tu código original)
   static Future<List<Pet>> getPets() async {
     try {
       final response = await ApiService.instance.get('/pets');
@@ -18,8 +18,9 @@ class PetService {
     }
   }
 
-  // 2. Crear un nuevo paciente en la base de datos
+  // 2. Crear un nuevo paciente (¡AHORA ASIGNADO A SU DUEÑO REAL!)
   static Future<bool> createPet({
+    required int clientId,
     required String name,
     required String species,
     required String breed,
@@ -29,12 +30,12 @@ class PetService {
       final response = await ApiService.instance.post(
         '/pets',
         data: {
-          'client_id': 1, 
+          'client_id': clientId, 
           'name': name,
           'species': species,
           'breed': breed,
           'weight': weight,
-          'birth_date': '2023-01-01', 
+          'birth_date': '2023-01-01',
         },
       );
 

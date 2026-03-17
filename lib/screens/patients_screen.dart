@@ -52,7 +52,10 @@ class _PatientsScreenState extends State<PatientsScreen> {
           // Viajamos al formulario y esperamos la respuesta
           final result = await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const AddPatientScreen()),
+            MaterialPageRoute(builder: (context) => const AddPatientScreen(
+              clientId: 1, 
+              clientName: 'Cliente por Defecto',
+)           ),
           );
           
           // Si el resultado es true (se guardó con éxito), recargamos la lista

@@ -56,8 +56,8 @@ class _DietDetailScreenState extends State<DietDetailScreen> {
 
           calcGrams += qty;
           calcKcal += (match.calories * qty) / 100;
-          calcProt += (match.crudeProtein * qty) / 100;
-          calcFat += (match.crudeFat * qty) / 100;
+          calcProt += (match.protein * qty) / 100;
+          calcFat += (match.fat * qty) / 100;
         } catch (e) {
           // Ignorar si el ingrediente fue eliminado
         }
@@ -273,7 +273,7 @@ class _DietDetailScreenState extends State<DietDetailScreen> {
                       final double qty = baseQty * _daysToCook; 
                       
                       final double kcal = (ing.calories * qty) / 100;
-                      final double prot = (ing.crudeProtein * qty) / 100;
+                      final double prot = (ing.protein * qty) / 100;
 
                       return Card(
                         color: const Color(0xFF1E1E1E),

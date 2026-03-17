@@ -64,8 +64,8 @@ class _IngredientsScreenState extends State<IngredientsScreen> {
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
                         children: [
-                          _buildMacroRow('Proteína Bruta', '${ing.crudeProtein}%'),
-                          _buildMacroRow('Grasa Bruta', '${ing.crudeFat}%'),
+                          _buildMacroRow('Proteína Bruta', '${ing.protein}%'),
+                          _buildMacroRow('Grasa Bruta', '${ing.fat}%'),
                           _buildMacroRow('Humedad', '${ing.moisture}%'),
                           const SizedBox(height: 16),
                           SizedBox(

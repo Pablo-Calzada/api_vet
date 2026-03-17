@@ -73,8 +73,8 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
 
   double get _totalGrams => currentRecipe.fold(0, (sum, item) => sum + item.grams);
   double get _totalKcal => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.calories));
-  double get _totalProtein => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.crudeProtein));
-  double get _totalFat => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.crudeFat));
+  double get _totalProtein => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.protein));
+  double get _totalFat => currentRecipe.fold(0, (sum, item) => sum + item.calculate(item.ingredient.fat));
   double get _targetKcal {
     if (dogWeight <= 0) return 0.0;
     return (70 * pow(dogWeight, 0.75)).toDouble();
@@ -267,7 +267,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
                     itemBuilder: (context, index) {
                       final item = currentRecipe[index];
                       final realCalories = item.calculate(item.ingredient.calories);
-                      final realProtein = item.calculate(item.ingredient.crudeProtein);
+                      final realProtein = item.calculate(item.ingredient.protein);
                       
                       return Card(
                         color: const Color(0xFF1E1E1E),

@@ -43,8 +43,8 @@ class IngredientDetailScreen extends StatelessWidget {
 
                         // Bloque 1: Macros
                         _buildDataBlock('Macros (%)', [
-                            _RowData('Proteína Bruta', '${ingredient.crudeProtein}'),
-                            _RowData('Grasa Bruta', '${ingredient.crudeFat}'),
+                            _RowData('Proteína Bruta', '${ingredient.protein}'),
+                            _RowData('Grasa Bruta', '${ingredient.fat}'),
                             _RowData('Humedad', '${ingredient.moisture}'),
                             _RowData('Cenizas (Ash)', '${ingredient.ash}'),
                             _RowData('Fibra', '${ingredient.fiber}'),
@@ -79,15 +79,15 @@ class IngredientDetailScreen extends StatelessWidget {
 
                         // Bloque 4: Vitaminas
                         _buildDataBlock('Vitaminas (mg/mcg)', [
-                            _RowData('Vitamina A', '${ingredient.vitA}'),
-                            _RowData('Vitamina D3', '${ingredient.vitD3}'),
-                            _RowData('Vitamina E', '${ingredient.vitE}'),
-                            _RowData('B3 (Niacina)', '${ingredient.vitB3}'),
-                            _RowData('B12', '${ingredient.vitB12}'),
-                            _RowData('B6', '${ingredient.vitB6}'),
-                            _RowData('B1 (Tiamina)', '${ingredient.vitB1}'),
-                            _RowData('B2 (Riboflavina)', '${ingredient.vitB2}'),
-                            _RowData('B5 (Ácido Pantoténico)', '${ingredient.vitB5}'),
+                            _RowData('Vitamina A', '${ingredient.vitaminA}'),
+                            _RowData('Vitamina D3', '${ingredient.vitaminD3}'),
+                            _RowData('Vitamina E', '${ingredient.vitaminE}'),
+                            _RowData('B3 (Niacina)', '${ingredient.vitaminB3}'),
+                            _RowData('B12', '${ingredient.vitaminB12}'),
+                            _RowData('B6', '${ingredient.vitaminB6}'),
+                            _RowData('B1 (Tiamina)', '${ingredient.vitaminB1}'),
+                            _RowData('B2 (Riboflavina)', '${ingredient.vitaminB2}'),
+                            _RowData('B5 (Ácido Pantoténico)', '${ingredient.vitaminB5}'),
                             _RowData('Colina', '${ingredient.choline}'),
                         ]),
 
@@ -95,9 +95,9 @@ class IngredientDetailScreen extends StatelessWidget {
                         _buildDataBlock('Ácidos Grasos (g/mg)', [
                             _RowData('Omega-6 (Linoleico)', '${ingredient.omega6}'),
                             _RowData('Omega-3 (EPA/DHA/ALA)', '${ingredient.omega3}'),
-                            _RowData('Grasas Poliinsaturadas', '${ingredient.polyFat}'),
-                            _RowData('Grasas Monoinsaturadas', '${ingredient.monoFat}'),
-                            _RowData('Grasas Saturadas', '${ingredient.satFat}'),
+                            _RowData('Grasas Poliinsaturadas', '${ingredient.polyunsaturatedFats}'),
+                            _RowData('Grasas Monoinsaturadas', '${ingredient.monounsaturatedFats}'),
+                            _RowData('Grasas Saturadas', '${ingredient.saturatedFats}'),
                         ]),
 
                         const SizedBox(height: 32),

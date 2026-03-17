@@ -1,138 +1,118 @@
 import 'package:flutter/material.dart';
 import '../services/pet_service.dart';
-import '../theme/app_theme.dart';
 
 class AddPatientScreen extends StatefulWidget {
-  const AddPatientScreen({super.key});
+  final int clientId;
+  final String clientName;
+
+  const AddPatientScreen({Key? key, required this.clientId, required this.clientName}) : super(key: key);
 
   @override
   State<AddPatientScreen> createState() => _AddPatientScreenState();
 }
 
 class _AddPatientScreenState extends State<AddPatientScreen> {
-  final _nameController = TextEditingController();
-  final _breedController = TextEditingController();
-  final _weightController = TextEditingController();
-  
+  final _nameCtrl = TextEditingController();
+  final _breedCtrl = TextEditingController();
+  final _weightCtrl = TextEditingController();
   String _selectedSpecies = 'canine'; 
   bool _isLoading = false;
 
-  void _savePatient() async {
-    if (_nameController.text.isEmpty || _breedController.text.isEmpty || _weightController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Rellena todos los campos', style: TextStyle(color: AppTheme.black)), backgroundColor: AppTheme.gold),
-      );
+  Future<void> _savePet() async {
+    if (_nameCtrl.text.isEmpty || _weightCtrl.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rellena el nombre y el peso', style: TextStyle(color: Colors.white)), backgroundColor: Colors.redAccent));
       return;
     }
 
     setState(() => _isLoading = true);
 
-    // Convertimos el texto del campo de texto a un número decimal real
-    final weight = double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0.0;
-
+    // AQUÍ ESTABA EL ERROR 2: Ahora sí le pasamos el clientId al servicio
     final success = await PetService.createPet(
-      name: _nameController.text.trim(),
+      clientId: widget.clientId, 
+      name: _nameCtrl.text,
       species: _selectedSpecies,
-      breed: _breedController.text.trim(),
-      weight: weight, // Enviamos el número limpio
+      breed: _breedCtrl.text.isEmpty ? 'Mestizo' : _breedCtrl.text,
+      weight: double.tryParse(_weightCtrl.text) ?? 0.0,
     );
 
     setState(() => _isLoading = false);
 
     if (success) {
       if (!mounted) return;
-      Navigator.pop(context, true); 
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paciente registrado con éxito'), backgroundColor: Colors.green));
+      Navigator.pop(context, true); // Volvemos a la ficha y avisamos de que hay cambios
     } else {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error al guardar el paciente', style: TextStyle(color: Colors.white)), backgroundColor: Colors.red),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error al guardar en la base de datos'), backgroundColor: Colors.red));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.black,
+      backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
-        title: const Text('Nuevo Paciente', style: TextStyle(color: AppTheme.black, fontWeight: FontWeight.bold)),
-        backgroundColor: AppTheme.gold,
-        iconTheme: const IconThemeData(color: AppTheme.black),
+        backgroundColor: Colors.amber,
+        title: const Text('Nuevo Paciente', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('DATOS BIOMÉTRICOS', style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-            const SizedBox(height: 24),
+            Text('Dueño: ${widget.clientName}', style: const TextStyle(color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 20),
             
-            _buildTextField(controller: _nameController, label: 'Nombre del paciente', icon: Icons.pets),
-            const SizedBox(height: 16),
-            
-            DropdownButtonFormField<String>(
+            TextField(
+              controller: _nameCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Nombre de la mascota', labelStyle: TextStyle(color: Colors.grey), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.amber))),
+            ),
+            const SizedBox(height: 20),
+
+            const Text('Especie', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            DropdownButton<String>(
               value: _selectedSpecies,
-              dropdownColor: AppTheme.grey,
-              style: const TextStyle(color: AppTheme.white),
-              decoration: const InputDecoration(
-                labelText: 'Especie',
-                labelStyle: TextStyle(color: AppTheme.white),
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.gold)),
-                prefixIcon: Icon(Icons.category, color: AppTheme.gold),
-              ),
+              dropdownColor: const Color(0xFF1E1E1E),
+              isExpanded: true,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
               items: const [
-                DropdownMenuItem(value: 'canine', child: Text('Canino (Perro)')),
-                DropdownMenuItem(value: 'feline', child: Text('Felino (Gato)')),
-                DropdownMenuItem(value: 'ferret', child: Text('Mustélido (Hurón)')),
+                DropdownMenuItem(value: 'canine', child: Text('Perro (Canino)')),
+                DropdownMenuItem(value: 'feline', child: Text('Gato (Felino)')),
               ],
               onChanged: (value) => setState(() => _selectedSpecies = value!),
             ),
-            const SizedBox(height: 16),
-            
-            _buildTextField(controller: _breedController, label: 'Raza', icon: Icons.merge_type),
-            const SizedBox(height: 16),
-            
-            _buildTextField(
-              controller: _weightController, 
-              label: 'Peso actual (kg)', 
-              icon: Icons.scale, 
-              isNumber: true
+            const SizedBox(height: 20),
+
+            TextField(
+              controller: _breedCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Raza (Opcional)', labelStyle: TextStyle(color: Colors.grey), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.amber))),
             ),
-            const SizedBox(height: 32),
-            
+            const SizedBox(height: 20),
+
+            TextField(
+              controller: _weightCtrl,
+              style: const TextStyle(color: Colors.white),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Peso actual (kg)', labelStyle: TextStyle(color: Colors.grey), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.amber))),
+            ),
+            const SizedBox(height: 40),
+
             SizedBox(
               width: double.infinity,
-              height: 50,
+              height: 55,
               child: ElevatedButton(
-                onPressed: _isLoading ? null : _savePatient,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.gold,
-                  foregroundColor: AppTheme.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                onPressed: _isLoading ? null : _savePet,
                 child: _isLoading 
-                  ? const CircularProgressIndicator(color: AppTheme.black)
-                  : const Text('REGISTRAR PACIENTE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ? const CircularProgressIndicator(color: Colors.black)
+                  : const Text('GUARDAR PACIENTE', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
               ),
-            )
+            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildTextField({required TextEditingController controller, required String label, required IconData icon, bool isNumber = false}) {
-    return TextField(
-      controller: controller,
-      keyboardType: isNumber ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-      style: const TextStyle(color: AppTheme.white),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: AppTheme.white),
-        enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.gold)),
-        prefixIcon: Icon(icon, color: AppTheme.gold),
       ),
     );
   }

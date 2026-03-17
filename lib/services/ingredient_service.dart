@@ -2,38 +2,41 @@ import 'api_service.dart';
 import '../models/ingredient.dart';
 
 class IngredientService {
+  
+  // Función 1: Pide la lista de ingredientes (con el micrófono oculto)
   static Future<List<Ingredient>> getIngredients() async {
     try {
-      print('==================================================');
-      print('🚀 LLAMANDO A LA BASE DE DATOS (/ingredients)...');
-      
       final response = await ApiService.instance.get('/ingredients');
       
-      print('✅ RESPUESTA DEL SERVIDOR: STATUS ${response.statusCode}');
-      
       if (response.statusCode == 200) {
+        // Por si Laravel lo manda directamente como lista o dentro de 'data'
         List<dynamic> data = response.data['data'] ?? response.data;
-        print('📦 ALIMENTOS ENCONTRADOS EN LA BBDD: ${data.length}');
         
-        List<Ingredient> ingredients = [];
-        
-        for (var json in data) {
-          try {
-            ingredients.add(Ingredient.fromJson(json));
-          } catch (e) {
-            print('❌ ERROR LEYENDO UN INGREDIENTE: $e'); 
-          }
+        // 🚨 AQUÍ ESTÁ EL MICRÓFONO: Imprimiremos el primer ingrediente en la terminal
+        if (data.isNotEmpty) {
+          print('=============================================');
+          print('MIRA AQUÍ, ESTO MANDA LARAVEL:');
+          print(data[0]);
+          print('=============================================');
         }
-        print('==================================================');
-        return ingredients;
+
+        return data.map((json) => Ingredient.fromJson(json)).toList();
       }
       return [];
     } catch (e) {
-      print('==================================================');
-      print('🚨 ERROR CRÍTICO DE RED (¿Está el servidor encendido y accesible?)');
-      print(e.toString());
-      print('==================================================');
+      print('Error al obtener ingredientes: $e');
       return [];
+    }
+  }
+
+  // Función 2: Envía un ingrediente completo a Laravel
+  static Future<bool> createIngredient(Map<String, dynamic> ingredientData) async {
+    try {
+      final response = await ApiService.instance.post('/ingredients', data: ingredientData);
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      print('Error al crear ingrediente: $e');
+      return false;
     }
   }
 }
