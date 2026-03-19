@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/client.dart';
 import '../services/client_service.dart';
 import 'client_detail_screen.dart'; 
-import 'ingredient_list_screen.dart'; // <-- Importamos el nuevo almacén
+import 'ingredient_list_screen.dart';
+import 'dashboard_screen.dart'; // <-- Importamos el Dashboard
 
 class ClientListScreen extends StatefulWidget {
   const ClientListScreen({Key? key}) : super(key: key);
@@ -104,7 +105,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
       ),
       
       // =========================================================
-      // NUEVO: MENÚ LATERAL (DRAWER) PARA NAVEGAR POR LA APP
+      // MENÚ LATERAL (DRAWER) CON EL BOTÓN DE INICIO AÑADIDO
       // =========================================================
       drawer: Drawer(
         backgroundColor: const Color(0xFF1E1E1E),
@@ -123,20 +124,31 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 ],
               ),
             ),
+            // AQUÍ ESTÁ EL BOTÓN NUEVO
+            ListTile(
+              leading: const Icon(Icons.dashboard, color: Colors.amber),
+              title: const Text('Panel de Control', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context); // Cierra el menú lateral
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (context) => const DashboardScreen()),
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.people, color: Colors.amber),
               title: const Text('Directorio de Clientes', style: TextStyle(color: Colors.white)),
               onTap: () {
-                Navigator.pop(context); // Cierra el menú (ya estamos en esta pantalla)
+                Navigator.pop(context); // Ya estamos aquí
               },
             ),
             ListTile(
               leading: const Icon(Icons.eco, color: Colors.amber),
               title: const Text('Almacén Nutricional', style: TextStyle(color: Colors.white)),
               onTap: () {
-                Navigator.pop(context); // Cierra el menú
-                // Viaja a la pantalla de Ingredientes
-                Navigator.push(
+                Navigator.pop(context);
+                Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(builder: (context) => const IngredientListScreen()),
                 );

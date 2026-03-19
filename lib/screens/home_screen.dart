@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
-import 'patients_screen.dart';
-import 'ingredients_screen.dart'; 
+import 'client_list_screen.dart'; 
+import 'ingredient_list_screen.dart'; 
 import 'formulator_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -49,15 +49,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            // --- ENLACES DEL MENÚ LATERAL ACTUALIZADOS ---
             _buildDrawerItem(Icons.groups, 'Mis Pacientes', () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const PatientsScreen()));
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const ClientListScreen()));
             }),
             _buildDrawerItem(Icons.science, 'Matriz de Ingredientes', () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const IngredientsScreen()));
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const IngredientListScreen()));
             }),
-            // --- MENÚ LATERAL ACTUALIZADO ---
             _buildDrawerItem(Icons.calculate, 'Formulador', () {
               Navigator.pop(context);
               Navigator.push(context, MaterialPageRoute(builder: (context) => const FormulatorScreen()));
@@ -82,14 +82,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             
-            // BOTÓN 1: PACIENTES
+            // --- BOTÓN 1: PACIENTES (AHORA LLEVA AL DIRECTORIO DE CLIENTES/DUEÑOS) ---
             _buildDashboardCard(
               context,
               title: 'MIS PACIENTES',
-              subtitle: 'Gestión de perros, gatos y hurones',
+              subtitle: 'Gestión de dueños y mascotas',
               icon: Icons.pets,
               onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const PatientsScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const ClientListScreen()));
               },
             ),
             
@@ -100,20 +100,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
 
-            // BOTÓN 2: INGREDIENTES
+            // --- BOTÓN 2: INGREDIENTES (AHORA LLEVA AL ALMACÉN) ---
             _buildDashboardCard(
               context,
               title: 'MATRIZ DE INGREDIENTES',
               subtitle: 'Estándares rigurosos (FEDIAF / NRC)',
               icon: Icons.science,
               onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const IngredientsScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const IngredientListScreen()));
               },
             ),
 
             const SizedBox(height: 16),
 
-            // --- BOTÓN 3: FORMULADOR (¡YA ESTÁ ACTIVO!) ---
+            // BOTÓN 3: FORMULADOR
             _buildDashboardCard(
               context,
               title: 'FORMULADOR DE DIETAS',

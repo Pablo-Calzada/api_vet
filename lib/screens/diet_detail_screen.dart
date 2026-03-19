@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:math';
 import '../models/pet.dart';
 import '../models/nutrition_plan.dart';
 import '../models/ingredient.dart';
@@ -18,14 +17,12 @@ class DietDetailScreen extends StatefulWidget {
 
 class _DietDetailScreenState extends State<DietDetailScreen> {
   bool _isLoading = true;
-  List<Map<String, dynamic>> _recipeItems = [];
+  List<Map<String, dynamic>> _detailedItems = [];
   
-  double _totalGrams = 0;
-  double _totalKcal = 0;
-  double _totalProtein = 0;
-  double _totalFat = 0;
-
-  int _daysToCook = 1;
+  double _totalKcal = 0.0;
+  double _totalProtein = 0.0;
+  double _totalFat = 0.0;
+  double _totalWeight = 0.0;
 
   @override
   void initState() {
@@ -35,117 +32,54 @@ class _DietDetailScreenState extends State<DietDetailScreen> {
 
   Future<void> _loadDietDetails() async {
     try {
+      // 1. Traemos todos los ingredientes del almacén
       final allIngredients = await IngredientService.getIngredients();
       List<Map<String, dynamic>> loadedItems = [];
       
-      double calcGrams = 0;
-      double calcKcal = 0;
-      double calcProt = 0;
-      double calcFat = 0;
+      double tempKcal = 0;
+      double tempProt = 0;
+      double tempFat = 0;
+      double tempWeight = 0;
 
+      // 2. Emparejamos los IDs de la receta con los ingredientes reales
       for (var item in widget.plan.items) {
         int ingId = item['ingredient_id'];
         double qty = double.tryParse(item['quantity'].toString()) ?? 0.0;
         
         try {
-          final Ingredient match = allIngredients.firstWhere((ing) => ing.id == ingId);
+          final match = allIngredients.firstWhere((ing) => ing.id == ingId);
           loadedItems.add({
             'ingredient': match,
             'quantity': qty,
           });
 
-          calcGrams += qty;
-          calcKcal += (match.calories * qty) / 100;
-          calcProt += (match.protein * qty) / 100;
-          calcFat += (match.fat * qty) / 100;
+          // Sumamos los macros para el resumen visual
+          tempWeight += qty;
+          tempKcal += (match.calories * qty) / 100;
+          tempProt += (match.protein * qty) / 100;
+          tempFat += (match.fat * qty) / 100;
         } catch (e) {
-          // Ignorar si el ingrediente fue eliminado
+          // Si el ingrediente ya no existe en la BD, lo ignoramos
+          print('Ingrediente con ID $ingId no encontrado en el almacén.');
         }
       }
 
-      setState(() {
-        _recipeItems = loadedItems;
-        _totalGrams = calcGrams;
-        _totalKcal = calcKcal;
-        _totalProtein = calcProt;
-        _totalFat = calcFat;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _detailedItems = loadedItems;
+          _totalKcal = tempKcal;
+          _totalProtein = tempProt;
+          _totalFat = tempFat;
+          _totalWeight = tempWeight;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  double get _targetKcal {
-    if (widget.pet.weight <= 0) return 0.0;
-    return (70 * pow(widget.pet.weight, 0.75)).toDouble();
-  }
-
-  // ==========================================
-  // MOTOR DE ALERTAS INTELIGENTES (SEMÁFOROS)
-  // ==========================================
-  List<Widget> _generateAlerts() {
-    List<Widget> alerts = [];
-
-    // 1. Alerta de Calorías (RER)
-    if (_targetKcal > 0) {
-      double ratio = _totalKcal / _targetKcal;
-      if (ratio < 0.90) {
-        alerts.add(_buildAlertBanner(Icons.warning_amber_rounded, 'Déficit Calórico', 'La dieta aporta menos del 90% del RER. El animal podría perder peso.', Colors.orangeAccent));
-      } else if (ratio > 1.15) {
-        alerts.add(_buildAlertBanner(Icons.warning_amber_rounded, 'Exceso Calórico', 'Supera el 115% del RER. Hay riesgo de sobrepeso si no tiene alta actividad.', Colors.orangeAccent));
-      } else {
-        alerts.add(_buildAlertBanner(Icons.check_circle, 'Calorías Óptimas', 'El aporte calórico está perfectamente balanceado.', Colors.greenAccent));
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error al cargar los ingredientes'), backgroundColor: Colors.red));
       }
     }
-
-    // 2. Alerta de Proteínas según Especie
-    double protPerKg = widget.pet.weight > 0 ? (_totalProtein / widget.pet.weight) : 0;
-    String species = widget.pet.species.toLowerCase();
-    
-    if (species == 'feline' || species == 'cat' || species == 'gato') {
-      if (protPerKg < 3.0) {
-        alerts.add(_buildAlertBanner(Icons.error_outline, 'Proteína Crítica (Felino)', 'Los gatos necesitan mucha proteína. Esta dieta tiene solo ${protPerKg.toStringAsFixed(1)}g/kg. ¡Debería ser >3g/kg!', Colors.redAccent));
-      } else {
-        alerts.add(_buildAlertBanner(Icons.pets, 'Proteína Felina OK', 'Nivel de proteína excelente para un gato carnívoro estricto.', Colors.greenAccent));
-      }
-    } else {
-      // Asumimos Perro
-      if (protPerKg < 2.0) {
-        alerts.add(_buildAlertBanner(Icons.error_outline, 'Proteína Baja (Canino)', 'Poca proteína para un perro (${protPerKg.toStringAsFixed(1)}g/kg). Lo mínimo recomendable es >2g/kg.', Colors.redAccent));
-      }
-    }
-
-    return alerts;
-  }
-
-  Widget _buildAlertBanner(IconData icon, String title, String message, Color color) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        border: Border.all(color: color.withOpacity(0.5)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 4),
-                Text(message, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -154,148 +88,128 @@ class _DietDetailScreenState extends State<DietDetailScreen> {
       backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
         backgroundColor: Colors.amber,
-        title: Text('Informe: ${widget.plan.name}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: Text('Informe: ${widget.plan.name}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18)),
         iconTheme: const IconThemeData(color: Colors.black),
         actions: [
-          if (!_isLoading)
+          // ==========================================
+          // EL BOTÓN MÁGICO DE EXPORTAR A PDF
+          // ==========================================
+          if (!_isLoading && _detailedItems.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.picture_as_pdf, color: Colors.black, size: 28),
-              tooltip: 'Exportar a PDF',
-              onPressed: () {
-                final scaledItems = _recipeItems.map((item) => {
-                  'ingredient': item['ingredient'],
-                  'quantity': item['quantity'] * _daysToCook,
-                }).toList();
-                
-                PdfService.generateAndPrintDiet(widget.pet, widget.plan, scaledItems, days: _daysToCook);
+              icon: const Icon(Icons.picture_as_pdf, size: 28, color: Colors.red),
+              tooltip: 'Generar PDF',
+              onPressed: () async {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Generando documento PDF...'), backgroundColor: Colors.amber, duration: Duration(seconds: 1)),
+                );
+                // Llamamos a tu servicio experto pasándole la lista preparada
+                await PdfService.generateAndPrintDiet(widget.pet, widget.plan, _detailedItems);
               },
             ),
+          const SizedBox(width: 10),
         ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.amber))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. PANEL DE MACRONUTRIENTES
-                  const Text('ANÁLISIS NUTRICIONAL (Diario)', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 10),
+          : Column(
+              children: [
+                // PANEL DE RESUMEN SUPERIOR
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF1E1E1E),
+                    border: Border(bottom: BorderSide(color: Colors.amber, width: 2)),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Paciente: ${widget.pet.name}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              Text('Fecha: ${widget.plan.date}', style: const TextStyle(color: Colors.grey)),
+                            ],
+                          ),
+                          const Icon(Icons.assignment, color: Colors.amber, size: 40),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStatColumn('PESO TOTAL', '${_totalWeight.toStringAsFixed(0)}g'),
+                          _buildStatColumn('KCAL', _totalKcal.toStringAsFixed(0)),
+                          _buildStatColumn('PROT', '${_totalProtein.toStringAsFixed(1)}g'),
+                          _buildStatColumn('GRASA', '${_totalFat.toStringAsFixed(1)}g'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                // NOTAS DEL FORMULADOR
+                if (widget.plan.notes.isNotEmpty)
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E1E1E),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.amber.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.amber.withOpacity(0.3)),
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Calorías Aportadas:', style: TextStyle(color: Colors.white, fontSize: 16)),
-                            Text('${_totalKcal.toStringAsFixed(1)} kcal', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Objetivo RER (Reposo):', style: TextStyle(color: Colors.grey, fontSize: 14)),
-                            Text('${_targetKcal.toStringAsFixed(1)} kcal', style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                          ],
-                        ),
-                        const Divider(color: Colors.white24, height: 30),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildMacroColumn('PROT', '${_totalProtein.toStringAsFixed(1)}g', Colors.blueAccent),
-                            _buildMacroColumn('GRASA', '${_totalFat.toStringAsFixed(1)}g', Colors.orangeAccent),
-                            _buildMacroColumn('PESO', '${_totalGrams.toStringAsFixed(0)}g', Colors.white),
-                          ],
-                        ),
+                        const Text('NOTAS:', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 5),
+                        Text(widget.plan.notes, style: const TextStyle(color: Colors.white70)),
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: 25),
-
-                  // 2. SEMÁFOROS Y ALERTAS (NUEVO)
-                  const Text('DIAGNÓSTICO VETERINARIO', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 10),
-                  ..._generateAlerts(),
-
-                  const SizedBox(height: 25),
-                  
-                  // 3. CONTROLES DE BATCH COOKING
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('PREPARACIÓN POR LOTES', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E1E1E),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.amber.withOpacity(0.5)),
-                        ),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove, color: Colors.amber, size: 20),
-                              onPressed: () {
-                                if (_daysToCook > 1) setState(() => _daysToCook--);
-                              },
-                            ),
-                            Text('$_daysToCook DÍAS', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                            IconButton(
-                              icon: const Icon(Icons.add, color: Colors.amber, size: 20),
-                              onPressed: () => setState(() => _daysToCook++),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                // LISTA DE INGREDIENTES
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('RECETA DIARIA', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   ),
-                  
-                  const SizedBox(height: 10),
-                  
-                  // 4. LISTA DE INGREDIENTES MULTIPLICADA
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _recipeItems.length,
+                ),
+                
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _detailedItems.length,
                     itemBuilder: (context, index) {
-                      final item = _recipeItems[index];
+                      final item = _detailedItems[index];
                       final Ingredient ing = item['ingredient'];
-                      
-                      final double baseQty = item['quantity'];
-                      final double qty = baseQty * _daysToCook; 
-                      
-                      final double kcal = (ing.calories * qty) / 100;
-                      final double prot = (ing.protein * qty) / 100;
+                      final double qty = item['quantity'];
 
                       return Card(
                         color: const Color(0xFF1E1E1E),
-                        margin: const EdgeInsets.only(bottom: 8),
+                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         child: ListTile(
-                          leading: const Icon(Icons.shopping_cart, color: Colors.amber),
+                          leading: const Icon(Icons.eco, color: Colors.amber),
                           title: Text(ing.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                          subtitle: Text('${qty.toStringAsFixed(1)}g  •  ${kcal.toStringAsFixed(1)} kcal', style: const TextStyle(color: Colors.grey)),
+                          subtitle: Text('${ing.calories} kcal/100g', style: const TextStyle(color: Colors.grey)),
+                          trailing: Text('${qty.toStringAsFixed(1)} g', style: const TextStyle(color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold)),
                         ),
                       );
                     },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
 
-  Widget _buildMacroColumn(String label, String value, Color color) {
+  Widget _buildStatColumn(String label, String value) {
     return Column(
       children: [
-        Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.bold)),
+        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
       ],

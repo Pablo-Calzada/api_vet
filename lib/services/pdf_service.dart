@@ -9,12 +9,21 @@ class PdfService {
   static Future<void> generateAndPrintDiet(
       Pet pet, NutritionPlan plan, List<Map<String, dynamic>> items, {int days = 1}) async {
     
+    // 1. Cargamos una fuente moderna (Roboto) para evitar problemas con tildes y eñes
+    final fontRegular = await PdfGoogleFonts.robotoRegular();
+    final fontBold = await PdfGoogleFonts.robotoBold();
+
     final pdf = pw.Document();
 
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(40),
+        // 2. Le aplicamos nuestra nueva fuente a todo el documento
+        theme: pw.ThemeData.withFont(
+          base: fontRegular,
+          bold: fontBold,
+        ),
         build: (pw.Context context) {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -56,7 +65,6 @@ class PdfService {
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    // NUEVO: Indica para cuántos días es la receta
                     pw.Text('INGREDIENTES (Para $days día${days > 1 ? 's' : ''})', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                     pw.SizedBox(height: 10),
                     ...items.map((item) {
@@ -67,7 +75,7 @@ class PdfService {
                         child: pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('• ${ing.name}'),
+                            pw.Text('- ${ing.name}'),
                             pw.Text('${qty.toStringAsFixed(1)} g', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                           ]
                         )
