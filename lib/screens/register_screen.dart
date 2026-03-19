@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import 'login_screen.dart';
 
-// Mantenemos los colores corporativos
-const Color nutricioneBlack = Color(0xFF1A1A1A);
-const Color nutricioneGold = Color(0xFFD4AF37);
+// Colores de NUTRICIONE 
+const Color nutricioneBlack = Color(0xFF1A1A1A); 
+const Color nutricioneGold = Color(0xFFD4AF37);  
 const Color nutricioneWhite = Colors.white;
 
 class RegisterScreen extends StatefulWidget {
@@ -17,13 +18,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordConfirmController = TextEditingController();
+  
   bool _isLoading = false;
   String _errorMessage = '';
 
   void _handleRegister() async {
-    // Validaciones básicas antes de enviar a internet
-    if (_nameController.text.isEmpty || _emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      setState(() => _errorMessage = 'Por favor, rellena todos los campos.');
+    // Validación básica de contraseñas
+    if (_passwordController.text != _passwordConfirmController.text) {
+      setState(() {
+        _errorMessage = 'Las contraseñas no coinciden.';
+      });
       return;
     }
 
@@ -32,6 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMessage = '';
     });
 
+    // Llamada a tu servicio de registro en Laravel
     final success = await AuthService.register(
       _nameController.text.trim(),
       _emailController.text.trim(),
@@ -44,17 +50,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (success) {
       if (!mounted) return;
-      // Mostramos un mensaje de éxito y volvemos al Login
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cuenta creada con éxito. Ya puedes iniciar sesión.', style: TextStyle(color: nutricioneBlack)),
-          backgroundColor: nutricioneGold,
-        ),
+      // Si el registro es un éxito, volvemos al Login para que entre
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
-      Navigator.pop(context); // Esto cierra la pantalla de registro y vuelve atrás
     } else {
       setState(() {
-        _errorMessage = 'Error al crear la cuenta. Es posible que el correo ya exista.';
+        _errorMessage = 'Error al registrar. Verifica los datos o si el correo ya existe.';
       });
     }
   }
@@ -62,67 +65,77 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: nutricioneBlack,
-      appBar: AppBar(
-        backgroundColor: nutricioneBlack,
-        iconTheme: const IconThemeData(color: nutricioneGold),
-        elevation: 0,
-      ),
-      body: Center(
+      backgroundColor: nutricioneBlack, 
+      body: Center( // 1. CENTRAMOS EN PANTALLA
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Container(
-            padding: const EdgeInsets.all(24.0),
+            // 🚨 EL TOPE WEB: Máximo 450px de ancho igual que el Login
+            constraints: const BoxConstraints(maxWidth: 450),
+            padding: const EdgeInsets.all(32.0),
             decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
+              color: const Color(0xFF2D2D2D), 
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: nutricioneGold.withOpacity(0.2), width: 1),
+              border: Border.all(color: nutricioneGold.withOpacity(0.2), width: 1), 
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.3), 
+                  blurRadius: 15, 
+                  offset: const Offset(0, 8)
+                )
               ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.person_add_alt_1, size: 50, color: nutricioneGold),
+                const Icon(Icons.person_add_alt_1, size: 60, color: nutricioneGold),
                 const SizedBox(height: 16),
                 const Text(
                   'CREAR CUENTA',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: nutricioneWhite),
+                  style: TextStyle(
+                    fontSize: 24, 
+                    fontWeight: FontWeight.bold, 
+                    letterSpacing: 1.2,
+                    color: nutricioneWhite 
+                  ),
                 ),
                 const SizedBox(height: 32),
+                
                 if (_errorMessage.isNotEmpty) ...[
-                  Text(_errorMessage, style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center),
+                  Text(_errorMessage, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                 ],
-                // Input de Nombre
+
+                // Campo: Nombre
                 TextField(
                   controller: _nameController,
-                  style: const TextStyle(color: nutricioneWhite),
+                  style: const TextStyle(color: nutricioneWhite), 
                   decoration: const InputDecoration(
                     labelText: 'Nombre completo',
-                    labelStyle: TextStyle(color: nutricioneWhite),
+                    labelStyle: TextStyle(color: nutricioneWhite), 
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneWhite)),
                     focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneGold)),
                     prefixIcon: Icon(Icons.person_outline, color: nutricioneGold),
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Input de Correo
+
+                // Campo: Email
                 TextField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  style: const TextStyle(color: nutricioneWhite),
+                  style: const TextStyle(color: nutricioneWhite), 
                   decoration: const InputDecoration(
                     labelText: 'Correo electrónico',
-                    labelStyle: TextStyle(color: nutricioneWhite),
+                    labelStyle: TextStyle(color: nutricioneWhite), 
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneWhite)),
                     focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneGold)),
                     prefixIcon: Icon(Icons.email_outlined, color: nutricioneGold),
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Input de Contraseña
+
+                // Campo: Contraseña
                 TextField(
                   controller: _passwordController,
                   obscureText: true,
@@ -135,7 +148,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     prefixIcon: Icon(Icons.lock_outline, color: nutricioneGold),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
+
+                // Campo: Confirmar Contraseña
+                TextField(
+                  controller: _passwordConfirmController,
+                  obscureText: true,
+                  style: const TextStyle(color: nutricioneWhite),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmar Contraseña',
+                    labelStyle: TextStyle(color: nutricioneWhite),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneWhite)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: nutricioneGold)),
+                    prefixIcon: Icon(Icons.lock_reset, color: nutricioneGold),
+                  ),
+                ),
+                const SizedBox(height: 32),
+
                 // Botón de Registro
                 SizedBox(
                   width: double.infinity,
@@ -143,14 +172,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _handleRegister,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: nutricioneGold,
-                      foregroundColor: nutricioneBlack,
+                      backgroundColor: nutricioneGold, 
+                      foregroundColor: nutricioneBlack, 
+                      elevation: 5,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     child: _isLoading 
-                        ? const CircularProgressIndicator(color: nutricioneBlack)
+                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: nutricioneBlack, strokeWidth: 2))
                         : const Text('REGISTRARSE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                // Botón para volver al Login
+                TextButton(
+                    onPressed: () {
+                        Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(builder: (context) => const LoginScreen()),
+                        );
+                    },
+                    child: const Text(
+                        '¿Ya tienes cuenta? Inicia sesión aquí',
+                        style: TextStyle(
+                            color: nutricioneGold,
+                            decoration: TextDecoration.underline,
+                            decorationColor: nutricioneGold,
+                        ),
+                    ),
                 ),
               ],
             ),

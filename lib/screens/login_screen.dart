@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
 import 'register_screen.dart';
+import 'dashboard_screen.dart';
 
 // Colores de NUTRICIONE
 const Color nutricioneBlack = Color(0xFF1A1A1A); 
@@ -37,11 +38,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (success) {
-      // Si el login es correcto, cerramos esta pantalla y abrimos el HomeScreen
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(builder: (context) => DashboardScreen()),
       );
     } else {
       setState(() {
@@ -58,7 +58,9 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Container(
-            padding: const EdgeInsets.all(24.0),
+            // 🚨 AQUÍ ESTÁ LA MAGIA WEB: Tope máximo de 450px de ancho
+            constraints: const BoxConstraints(maxWidth: 450),
+            padding: const EdgeInsets.all(32.0), // Un poco más de aire (de 24 a 32)
             decoration: BoxDecoration(
               color: const Color(0xFF2D2D2D), 
               borderRadius: BorderRadius.circular(12),
@@ -123,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     prefixIcon: Icon(Icons.lock_outline, color: nutricioneGold),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32), // Un pelín más de espacio antes del botón
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -136,7 +138,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     child: _isLoading 
-                        ? const CircularProgressIndicator(color: nutricioneBlack)
+                        ? const SizedBox(
+                            width: 24, 
+                            height: 24, 
+                            child: CircularProgressIndicator(color: nutricioneBlack, strokeWidth: 2)
+                          )
                         : const Text('INICIAR SESIÓN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
                 ),
@@ -150,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         );
                     },
                     child: const Text(
-                        '¿No tienes cuenta? Registrate aquí',
+                        '¿No tienes cuenta? Regístrate aquí',
                         style: TextStyle(
                             color: nutricioneGold,
                             decoration: TextDecoration.underline,

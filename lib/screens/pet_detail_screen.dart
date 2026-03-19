@@ -1,245 +1,292 @@
 import 'package:flutter/material.dart';
-import 'dart:math';
-import '../models/pet.dart';
-import '../models/nutrition_plan.dart';
-import '../services/nutrition_service.dart';
+import 'dart:math'; // Importante para la fórmula de las calorías
 import 'formulator_screen.dart';
-import 'diet_detail_screen.dart';
 
 class PetDetailScreen extends StatefulWidget {
-  final Pet pet;
+  final dynamic client;
+  final dynamic pet;
 
-  const PetDetailScreen({Key? key, required this.pet}) : super(key: key);
+  const PetDetailScreen({Key? key, this.client, this.pet}) : super(key: key);
 
   @override
   State<PetDetailScreen> createState() => _PetDetailScreenState();
 }
 
 class _PetDetailScreenState extends State<PetDetailScreen> {
-  late Future<List<NutritionPlan>> _plansFuture;
+  final List<Map<String, dynamic>> _medicalHistory = [
+    {
+      'icon': Icons.warning_amber_rounded,
+      'color': Colors.redAccent,
+      'title': 'Alergias Conocidas',
+      'content': 'Intolerancia severa a la proteína de pollo. Causa dermatitis atópica.',
+    },
+    {
+      'icon': Icons.monitor_heart,
+      'color': Colors.lightBlue,
+      'title': 'Patologías',
+      'content': 'Leve sobrepeso. Artrosis en cadera derecha diagnosticada en 2024.',
+    },
+    {
+      'icon': Icons.vaccines,
+      'color': Colors.greenAccent,
+      'title': 'Última Analítica',
+      'content': 'Realizada el 15/02/2026. Valores hepáticos y renales dentro de la normalidad.',
+    },
+  ];
 
-  @override
-  void initState() {
-    super.initState();
-    _refreshPlans();
-  }
-
-  void _refreshPlans() {
-    setState(() {
-      _plansFuture = NutritionService.getPetPlans(widget.pet.id);
-    });
-  }
-
-  double get _targetKcal {
-    if (widget.pet.weight <= 0) return 0.0;
-    return (70 * pow(widget.pet.weight, 0.75)).toDouble();
-  }
-
-  // MENÚ DE OPCIONES DE LA DIETA (EDITAR / ELIMINAR)
-  void _showDietOptions(BuildContext context, NutritionPlan plan) {
-    showModalBottomSheet(
-      backgroundColor: const Color(0xFF1E1E1E),
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text('Opciones para "${plan.name}"', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.visibility, color: Colors.lightBlueAccent),
-                title: const Text('Ver Informe Nutricional', style: TextStyle(color: Colors.white)),
-                onTap: () {
-                  Navigator.pop(context); // Cierra el menú inferior
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => DietDetailScreen(pet: widget.pet, plan: plan),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.edit, color: Colors.amber),
-                title: const Text('Editar Dieta', style: TextStyle(color: Colors.white)),
-                onTap: () async {
-                  Navigator.pop(context); // Cierra el menú inferior
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => FormulatorScreen(pet: widget.pet, existingPlan: plan),
-                    ),
-                  );
-                  _refreshPlans(); // Recarga la lista al volver
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete, color: Colors.redAccent),
-                title: const Text('Eliminar Dieta', style: TextStyle(color: Colors.white)),
-                onTap: () {
-                  Navigator.pop(context);
-                  _confirmDelete(plan); // Abre el cuadro de diálogo de seguridad
-                },
-              ),
-            ],
-          ),
-        );
-      }
-    );
-  }
-
-  // Cuadro de seguridad antes de borrar
-  void _confirmDelete(NutritionPlan plan) {
+  void _deleteRecord(int index) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1E1E),
-        title: const Text('Eliminar Dieta', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que quieres eliminar definitivamente "${plan.name}"? Esta acción no se puede deshacer.', style: const TextStyle(color: Colors.white)),
+        backgroundColor: const Color(0xFF2C2C2C),
+        title: const Text('Eliminar Registro', style: TextStyle(color: Colors.redAccent)),
+        content: const Text('¿Estás seguro de que deseas eliminar este registro médico?', style: TextStyle(color: Colors.white)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCELAR', style: TextStyle(color: Colors.white54))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () async {
+            onPressed: () {
+              setState(() => _medicalHistory.removeAt(index));
               Navigator.pop(context);
-              final success = await NutritionService.deletePlan(plan.id);
-              if (success) {
-                _refreshPlans();
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dieta eliminada correctamente'), backgroundColor: Colors.green));
-              } else {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error al eliminar'), backgroundColor: Colors.red));
-              }
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('ELIMINAR'),
           ),
         ],
-      )
+      ),
+    );
+  }
+
+  void _showRecordForm({int? index}) {
+    final bool isEditing = index != null;
+    final _titleController = TextEditingController(text: isEditing ? _medicalHistory[index!]['title'] : '');
+    final _contentController = TextEditingController(text: isEditing ? _medicalHistory[index!]['content'] : '');
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF2C2C2C),
+        title: Text(isEditing ? 'Editar Registro' : 'Nuevo Registro', style: const TextStyle(color: Colors.amber)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: _titleController, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Título', labelStyle: TextStyle(color: Colors.amber))),
+            const SizedBox(height: 10),
+            TextField(controller: _contentController, maxLines: 3, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Descripción', labelStyle: TextStyle(color: Colors.amber))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCELAR', style: TextStyle(color: Colors.white54))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
+            onPressed: () {
+              setState(() {
+                final newRecord = {
+                  'icon': Icons.medical_information,
+                  'color': Colors.lightBlue,
+                  'title': _titleController.text,
+                  'content': _contentController.text,
+                };
+                if (isEditing) _medicalHistory[index!] = newRecord;
+                else _medicalHistory.add(newRecord);
+              });
+              Navigator.pop(context);
+            },
+            child: const Text('GUARDAR'),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    // --- EXTRACCIÓN SÚPER SEGURA ---
+    dynamic getVal(dynamic obj, String keyEs, String keyEn) {
+      if (obj == null) return null;
+      if (obj is Map) return obj[keyEs] ?? obj[keyEn];
+      try {
+        if (keyEn == 'name') return obj.nombre ?? obj.name;
+        if (keyEn == 'weight') return obj.peso ?? obj.weight;
+        if (keyEn == 'breed') return obj.raza ?? obj.breed;
+        if (keyEn == 'species') return obj.especie ?? obj.species;
+      } catch (_) {}
+      return null;
+    }
+
+    // Función exclusiva para leer números sin que Flutter se cuelgue
+    double parseDoubleSafely(dynamic value) {
+      if (value == null) return 0.0;
+      if (value is num) return value.toDouble();
+      if (value is String) return double.tryParse(value) ?? 0.0;
+      return 0.0;
+    }
+
+    final String petName = getVal(widget.pet, 'nombre', 'name') ?? 'Mascota';
+    final String clientName = getVal(widget.client, 'nombre', 'name') ?? 'Cliente';
+    final String petBreed = getVal(widget.pet, 'raza', 'breed') ?? 'Desconocida';
+    final String petSpecies = getVal(widget.pet, 'especie', 'species') ?? 'Desconocida';
+    
+    // Leemos el peso exacto (Si viene nulo o da error, ponemos 0.0)
+    final double exactWeight = parseDoubleSafely(getVal(widget.pet, 'peso', 'weight'));
+
+    // Cálculo del RER (Requerimiento Energético en Reposo): 70 * Peso^0.75
+    final double rer = exactWeight > 0 ? (70 * pow(exactWeight, 0.75)).toDouble() : 0.0;
+
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
       appBar: AppBar(
         backgroundColor: Colors.amber,
-        title: Text('Ficha de ${widget.pet.name}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: Text('Ficha Clínica - $petName', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E1E1E),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withOpacity(0.3)),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.pets, size: 60, color: Colors.amber),
-                  const SizedBox(height: 10),
-                  Text(widget.pet.name, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-                  Text(widget.pet.breed, style: const TextStyle(color: Colors.grey, fontSize: 16)),
-                  const Divider(color: Colors.white24, height: 30, thickness: 1),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildInfoColumn('PESO', '${widget.pet.weight} kg'),
-                      _buildInfoColumn('RER (Reposo)', '${_targetKcal.toStringAsFixed(0)} kcal'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            
-            const SizedBox(height: 20),
-            const Text('DIETAS GUARDADAS', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-            const Divider(color: Colors.amber, thickness: 1),
-
-            Expanded(
-              child: FutureBuilder<List<NutritionPlan>>(
-                future: _plansFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator(color: Colors.amber));
-                  } else if (snapshot.hasError) {
-                    return const Center(child: Text('Error al cargar dietas', style: TextStyle(color: Colors.red)));
-                  } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                    return Center(child: Text('${widget.pet.name} aún no tiene ninguna dieta.', style: const TextStyle(color: Colors.grey)));
-                  }
-
-                  final plans = snapshot.data!;
-
-                  return ListView.builder(
-                    itemCount: plans.length,
-                    itemBuilder: (context, index) {
-                      final plan = plans[index];
-                      return Card(
-                        color: const Color(0xFF1E1E1E),
-                        margin: const EdgeInsets.symmetric(vertical: 6),
-                        child: ListTile(
-                          leading: const Icon(Icons.restaurant, color: Colors.amber),
-                          title: Text(plan.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                          subtitle: Text('Fecha: ${plan.date}', style: const TextStyle(color: Colors.grey)),
-                          trailing: const Icon(Icons.more_vert, color: Colors.amber), // Icono de opciones
-                          onTap: () => _showDietOptions(context, plan), // ¡Magia!
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            SizedBox(
-              width: double.infinity,
-              height: 60,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100), 
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              children: [
+                _buildHeader(petName, clientName, petSpecies, petBreed, exactWeight),
+                const SizedBox(height: 30),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 1, child: _buildMedicalSection()),
+                    const SizedBox(width: 30),
+                    Expanded(flex: 1, child: _buildNutritionSection(rer)), // Pasamos el cálculo al panel derecho
+                  ],
                 ),
-                icon: const Icon(Icons.restaurant_menu, color: Colors.black, size: 28),
-                label: Text(
-                  'FORMULAR DIETA PARA ${widget.pet.name.toUpperCase()}',
-                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1),
-                ),
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => FormulatorScreen(pet: widget.pet),
-                    ),
-                  );
-                  _refreshPlans();
-                },
-              ),
+              ],
             ),
-            const SizedBox(height: 20),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildInfoColumn(String label, String value) {
+  Widget _buildHeader(String name, String owner, String species, String breed, double weight) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.amber.withOpacity(0.5)),
+      ),
+      child: Row(
+        children: [
+          const CircleAvatar(radius: 40, backgroundColor: Colors.amber, child: Icon(Icons.pets, size: 40, color: Colors.black)),
+          const SizedBox(width: 24),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                Text('Dueño/a: $owner | $species | $breed', style: const TextStyle(color: Colors.white54, fontSize: 16)),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Text('Peso Actual', style: TextStyle(color: Colors.white54)),
+              Text('${weight.toStringAsFixed(1)} kg', style: const TextStyle(color: Colors.amber, fontSize: 28, fontWeight: FontWeight.bold)),
+            ],
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMedicalSection() {
     return Column(
       children: [
-        Text(value, style: const TextStyle(color: Colors.amber, fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Historial Médico', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
+            IconButton(icon: const Icon(Icons.add_circle, color: Colors.amber), onPressed: () => _showRecordForm()),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ...List.generate(_medicalHistory.length, (index) {
+          final record = _medicalHistory[index];
+          return _buildMedicalCard(
+            icon: record['icon'],
+            color: record['color'],
+            title: record['title'],
+            content: record['content'],
+            onEdit: () => _showRecordForm(index: index),
+            onDelete: () => _deleteRecord(index),
+          );
+        }),
       ],
+    );
+  }
+
+  Widget _buildNutritionSection(double rer) {
+    return Column(
+      children: [
+        const Align(alignment: Alignment.centerLeft, child: Text('Gestión Nutricional', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 16),
+        
+        // Tarjeta de Cálculo Automático
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white12)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.bolt, color: Colors.amber, size: 20),
+                  SizedBox(width: 8),
+                  Text('Requerimiento Energético Base', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                rer > 0 ? '${rer.toStringAsFixed(0)} kcal / día' : 'Introduce el peso para calcular.', 
+                style: TextStyle(color: rer > 0 ? Colors.amber : Colors.white54, fontSize: 28, fontWeight: FontWeight.bold)
+              ),
+              const SizedBox(height: 4),
+              const Text('Fórmula estándar (RER) basada en el peso actual.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          height: 60,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => FormulatorScreen(pet: widget.pet))),
+            icon: const Icon(Icons.calculate),
+            label: const Text('FORMULAR NUEVA DIETA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMedicalCard({required IconData icon, required Color color, required String title, required String content, required VoidCallback onEdit, required VoidCallback onDelete}) {
+    return Card(
+      color: const Color(0xFF1E1E1E),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: Icon(icon, color: color),
+        title: Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+        subtitle: Text(content, style: const TextStyle(color: Colors.white70)),
+        trailing: PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: Colors.white54),
+          onSelected: (val) => val == 'edit' ? onEdit() : onDelete(),
+          itemBuilder: (ctx) => [
+            const PopupMenuItem(value: 'edit', child: Text('Editar')),
+            const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ),
+      ),
     );
   }
 }
