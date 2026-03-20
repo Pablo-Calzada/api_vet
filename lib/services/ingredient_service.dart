@@ -1,25 +1,14 @@
+import 'package:dio/dio.dart';
 import 'api_service.dart';
 import '../models/ingredient.dart';
 
 class IngredientService {
-  
-  // Función 1: Pide la lista de ingredientes (con el micrófono oculto)
+  // Pide la lista de ingredientes
   static Future<List<Ingredient>> getIngredients() async {
     try {
       final response = await ApiService.instance.get('/ingredients');
-      
       if (response.statusCode == 200) {
-        // Por si Laravel lo manda directamente como lista o dentro de 'data'
-        List<dynamic> data = response.data['data'] ?? response.data;
-        
-        // 🚨 AQUÍ ESTÁ EL MICRÓFONO: Imprimiremos el primer ingrediente en la terminal
-        if (data.isNotEmpty) {
-          print('=============================================');
-          print('MIRA AQUÍ, ESTO MANDA LARAVEL:');
-          print(data[0]);
-          print('=============================================');
-        }
-
+        List<dynamic> data = response.data['data'] ?? [];
         return data.map((json) => Ingredient.fromJson(json)).toList();
       }
       return [];
@@ -29,13 +18,39 @@ class IngredientService {
     }
   }
 
-  // Función 2: Envía un ingrediente completo a Laravel
+  // Crea un nuevo ingrediente
   static Future<bool> createIngredient(Map<String, dynamic> ingredientData) async {
     try {
       final response = await ApiService.instance.post('/ingredients', data: ingredientData);
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (e) {
-      print('Error al crear ingrediente: $e');
+      if (e is DioException && e.response != null) {
+        throw Exception('Error de Laravel: ${e.response?.data}');
+      }
+      throw Exception('Error al crear ingrediente: $e');
+    }
+  }
+
+  // Actualiza un ingrediente existente
+  static Future<bool> updateIngredient(int id, Map<String, dynamic> ingredientData) async {
+    try {
+      final response = await ApiService.instance.put('/ingredients/$id', data: ingredientData);
+      return response.statusCode == 200;
+    } catch (e) {
+      if (e is DioException && e.response != null) {
+        throw Exception('Error de Laravel: ${e.response?.data}');
+      }
+      throw Exception('Error al actualizar ingrediente: $e');
+    }
+  }
+
+  // Elimina un ingrediente de la base de datos
+  static Future<bool> deleteIngredient(int id) async {
+    try {
+      final response = await ApiService.instance.delete('/ingredients/$id');
+      return response.statusCode == 200 || response.statusCode == 204;
+    } catch (e) {
+      print('Error al eliminar ingrediente: $e');
       return false;
     }
   }

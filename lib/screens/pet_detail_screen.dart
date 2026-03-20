@@ -224,12 +224,25 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
   }
 
   Widget _buildNutritionSection(double rer) {
+    // Dietas de prueba simuladas (hasta que conectemos con Laravel)
+    final List<Map<String, String>> _savedDiets = [
+      {'name': 'Dieta Pollo y Zanahoria', 'date': '18/03/2026', 'kcal': '650 kcal'},
+      {'name': 'Dieta Transición Pescado', 'date': '05/02/2026', 'kcal': '610 kcal'},
+    ];
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Align(alignment: Alignment.centerLeft, child: Text('Gestión Nutricional', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold))),
+        const Row(
+          children: [
+            Icon(Icons.restaurant, color: Colors.amber),
+            SizedBox(width: 10),
+            Text('Gestión Nutricional', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
+          ],
+        ),
         const SizedBox(height: 16),
         
-        // Tarjeta de Cálculo Automático
+        // REQUERIMIENTO ENERGÉTICO
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -255,15 +268,39 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
           ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
+
+        // HISTORIAL DE DIETAS
+        const Text('Dietas Formuladas', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        ..._savedDiets.map((dieta) => Card(
+          color: const Color(0xFF1E1E1E),
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: const CircleAvatar(backgroundColor: Colors.black26, child: Icon(Icons.receipt_long, color: Colors.amber)),
+            title: Text(dieta['name']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            subtitle: Text('Formulada el ${dieta['date']} | ${dieta['kcal']}', style: const TextStyle(color: Colors.white54)),
+            trailing: IconButton(
+              icon: const Icon(Icons.remove_red_eye, color: Colors.amber),
+              onPressed: () {
+                // TODO: Abrir el Formulador en modo "Ver/Editar"
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Abriendo dieta...')));
+              },
+            ),
+          ),
+        )).toList(),
+
+        const SizedBox(height: 24),
+
+        // BOTÓN CREAR NUEVA DIETA
         SizedBox(
           width: double.infinity,
           height: 60,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => FormulatorScreen(pet: widget.pet))),
-            icon: const Icon(Icons.calculate),
-            label: const Text('FORMULAR NUEVA DIETA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            icon: const Icon(Icons.calculate, size: 28),
+            label: const Text('FORMULAR NUEVA DIETA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 1.5)),
           ),
         ),
       ],

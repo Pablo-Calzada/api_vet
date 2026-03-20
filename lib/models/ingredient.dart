@@ -1,21 +1,17 @@
 class Ingredient {
   final int id;
   final String name;
-  final String category; 
+  final String category;
 
-  // ==========================================
-  // 1. MACROS (%) y Energía
-  // ==========================================
-  final double calories;
+  // 1. Macros (%)
+  final double calories; // kcal
   final double protein;
   final double fat;
   final double moisture;
   final double ash;
   final double fiber;
 
-  // ==========================================
-  // 2. AMINOÁCIDOS ESENCIALES (mg)
-  // ==========================================
+  // 2. Aminoácidos Esenciales (mg)
   final double lysine;
   final double leucine;
   final double arginine;
@@ -28,9 +24,7 @@ class Ingredient {
   final double tryptophan;
   final double taurine;
 
-  // ==========================================
-  // 3. MINERALES (mg)
-  // ==========================================
+  // 3. Minerales (mg)
   final double calcium;
   final double phosphorus;
   final double iron;
@@ -40,143 +34,140 @@ class Ingredient {
   final double magnesium;
   final double copper;
 
-  // ==========================================
-  // 4. VITAMINAS (mg/mcg)
-  // ==========================================
-  final double vitaminA;
-  final double vitaminD3;
-  final double vitaminE;
-  final double vitaminB3; 
-  final double vitaminB12;
-  final double vitaminB6;
-  final double vitaminB1; 
-  final double vitaminB2; 
-  final double vitaminB5; 
-  final double vitaminB9; 
+  // 4. Vitaminas (mg/mcg)
+  final double vitA;
+  final double vitD3;
+  final double vitE;
+  final double vitB3;
+  final double vitB12;
+  final double vitB6;
+  final double vitB1;
+  final double vitB2;
+  final double vitB5;
+  final double vitB9;
   final double choline;
 
-  // ==========================================
-  // 5. ÁCIDOS GRASOS (g/mg)
-  // ==========================================
-  final double omega6; 
-  final double omega3; 
-  final double polyunsaturatedFats;
-  final double monounsaturatedFats;
-  final double saturatedFats;
+  // 5. Ácidos Grasos (g/mg)
+  final double omega6;
+  final double omega3;
+  final double polyFat;
+  final double monoFat;
+  final double satFat;
 
   Ingredient({
     required this.id,
     required this.name,
     required this.category,
-    required this.calories,
-    required this.protein,
-    required this.fat,
-    required this.moisture,
-    required this.ash,
-    required this.fiber,
-    required this.lysine,
-    required this.leucine,
-    required this.arginine,
-    required this.valine,
-    required this.threonine,
-    required this.isoleucine,
-    required this.phenylalanine,
-    required this.methionine,
-    required this.histidine,
-    required this.tryptophan,
-    required this.taurine,
-    required this.calcium,
-    required this.phosphorus,
-    required this.iron,
-    required this.zinc,
-    required this.potassium,
-    required this.sodium,
-    required this.magnesium,
-    required this.copper,
-    required this.vitaminA,
-    required this.vitaminD3,
-    required this.vitaminE,
-    required this.vitaminB3,
-    required this.vitaminB12,
-    required this.vitaminB6,
-    required this.vitaminB1,
-    required this.vitaminB2,
-    required this.vitaminB5,
-    required this.vitaminB9,
-    required this.choline,
-    required this.omega6,
-    required this.omega3,
-    required this.polyunsaturatedFats,
-    required this.monounsaturatedFats,
-    required this.saturatedFats,
+    this.calories = 0.0,
+    this.protein = 0.0,
+    this.fat = 0.0,
+    this.moisture = 0.0,
+    this.ash = 0.0,
+    this.fiber = 0.0,
+    this.lysine = 0.0,
+    this.leucine = 0.0,
+    this.arginine = 0.0,
+    this.valine = 0.0,
+    this.threonine = 0.0,
+    this.isoleucine = 0.0,
+    this.phenylalanine = 0.0,
+    this.methionine = 0.0,
+    this.histidine = 0.0,
+    this.tryptophan = 0.0,
+    this.taurine = 0.0,
+    this.calcium = 0.0,
+    this.phosphorus = 0.0,
+    this.iron = 0.0,
+    this.zinc = 0.0,
+    this.potassium = 0.0,
+    this.sodium = 0.0,
+    this.magnesium = 0.0,
+    this.copper = 0.0,
+    this.vitA = 0.0,
+    this.vitD3 = 0.0,
+    this.vitE = 0.0,
+    this.vitB3 = 0.0,
+    this.vitB12 = 0.0,
+    this.vitB6 = 0.0,
+    this.vitB1 = 0.0,
+    this.vitB2 = 0.0,
+    this.vitB5 = 0.0,
+    this.vitB9 = 0.0,
+    this.choline = 0.0,
+    this.omega6 = 0.0,
+    this.omega3 = 0.0,
+    this.polyFat = 0.0,
+    this.monoFat = 0.0,
+    this.satFat = 0.0,
   });
 
   factory Ingredient.fromJson(Map<String, dynamic> json) {
-    // Función auxiliar de seguridad
+    // Función blindada: Si falla al leer el número, devuelve la REGLA DE ORO (0.0)
     double parseDouble(dynamic value) {
       if (value == null) return 0.0;
-      if (value is int) return value.toDouble();
       if (value is double) return value;
-      if (value is String) return double.tryParse(value) ?? 0.0;
+      if (value is int) return value.toDouble();
+      if (value is String) {
+        return double.tryParse(value.replaceAll(',', '.')) ?? 0.0;
+      }
       return 0.0;
     }
 
     return Ingredient(
-      // AHORA SÍ: Traducimos del español de Laravel a las variables de Flutter
-      id: json['id'] ?? json['id_alimento'] ?? 0,
-      name: json['nombre'] ?? 'Ingrediente Desconocido',
-      category: json['tipo_de_alimento'] ?? 'General',
+      id: json['id'] ?? 0,
+      name: json['name'] ?? json['nombre'] ?? 'Ingrediente Desconocido',
+      category: json['category'] ?? json['categoria'] ?? 'Sin Categoría',
       
       // Macros
-      calories: parseDouble(json['calorias']),
-      protein: parseDouble(json['proteina_bruta']),
-      fat: parseDouble(json['grasa_bruta']),
-      moisture: parseDouble(json['humedad']),
-      ash: parseDouble(json['cenizas']),
-      fiber: parseDouble(json['fibra']),
+      calories: parseDouble(json['calories'] ?? json['calorias']),
+      protein: parseDouble(json['protein'] ?? json['proteina']),
+      fat: parseDouble(json['fat'] ?? json['grasa']),
+      moisture: parseDouble(json['moisture'] ?? json['humedad']),
+      ash: parseDouble(json['ash'] ?? json['cenizas']),
+      fiber: parseDouble(json['fiber'] ?? json['fibra']),
 
       // Aminoácidos
-      lysine: parseDouble(json['lisina']),
-      leucine: parseDouble(json['leucina']),
-      arginine: parseDouble(json['arginina']),
-      valine: parseDouble(json['valina']),
-      threonine: parseDouble(json['treonina']),
-      isoleucine: parseDouble(json['isoleucina']),
-      phenylalanine: parseDouble(json['fenilalanina']),
-      methionine: parseDouble(json['metionina']),
-      histidine: parseDouble(json['histidina']),
-      tryptophan: parseDouble(json['triptofano']),
-      taurine: parseDouble(json['taurina']),
+      lysine: parseDouble(json['lysine'] ?? json['lisina']),
+      leucine: parseDouble(json['leucine'] ?? json['leucina']),
+      arginine: parseDouble(json['arginine'] ?? json['arginina']),
+      valine: parseDouble(json['valine'] ?? json['valina']),
+      threonine: parseDouble(json['threonine'] ?? json['treonina']),
+      isoleucine: parseDouble(json['isoleucine'] ?? json['isoleucina']),
+      phenylalanine: parseDouble(json['phenylalanine'] ?? json['fenilalanina']),
+      methionine: parseDouble(json['methionine'] ?? json['metionina']),
+      histidine: parseDouble(json['histidine'] ?? json['histidina']),
+      tryptophan: parseDouble(json['tryptophan'] ?? json['triptofano']),
+      taurine: parseDouble(json['taurine'] ?? json['taurina']),
 
       // Minerales
-      calcium: parseDouble(json['calcio']),
-      phosphorus: parseDouble(json['fosforo']),
-      iron: parseDouble(json['hierro']),
+      calcium: parseDouble(json['calcium'] ?? json['calcio']),
+      phosphorus: parseDouble(json['phosphorus'] ?? json['fosforo']),
+      iron: parseDouble(json['iron'] ?? json['hierro']),
       zinc: parseDouble(json['zinc']),
-      potassium: parseDouble(json['potasio']),
-      sodium: parseDouble(json['sodio']),
-      magnesium: parseDouble(json['magnesio']),
-      copper: parseDouble(json['cobre']),
+      potassium: parseDouble(json['potassium'] ?? json['potasio']),
+      sodium: parseDouble(json['sodium'] ?? json['sodio']),
+      magnesium: parseDouble(json['magnesium'] ?? json['magnesio']),
+      copper: parseDouble(json['copper'] ?? json['cobre']),
 
       // Vitaminas
-      vitaminA: parseDouble(json['vitamina_a']),
-      vitaminD3: parseDouble(json['vitamina_d3']),
-      vitaminE: parseDouble(json['vitamina_e']),
-      vitaminB3: parseDouble(json['vitamina_b3']),
-      vitaminB12: parseDouble(json['vitamina_b12']),
-      vitaminB6: parseDouble(json['vitamina_b6']),
-      vitaminB1: parseDouble(json['vitamina_b1']),
-      vitaminB2: parseDouble(json['vitamina_b2']),
-      vitaminB5: parseDouble(json['vitamina_b5']),
-      vitaminB9: parseDouble(json['vitamina_b9']),
-      choline: parseDouble(json['colina']),
+      vitA: parseDouble(json['vitA'] ?? json['vitamina_a']),
+      vitD3: parseDouble(json['vitD3'] ?? json['vitamina_d3']),
+      vitE: parseDouble(json['vitE'] ?? json['vitamina_e']),
+      vitB3: parseDouble(json['vitB3'] ?? json['niacina']),
+      vitB12: parseDouble(json['vitB12'] ?? json['vitamina_b12']),
+      vitB6: parseDouble(json['vitB6'] ?? json['vitamina_b6']),
+      vitB1: parseDouble(json['vitB1'] ?? json['tiamina']),
+      vitB2: parseDouble(json['vitB2'] ?? json['riboflavina']),
+      vitB5: parseDouble(json['vitB5'] ?? json['acido_pantotenico']),
+      vitB9: parseDouble(json['vitB9'] ?? json['folato']),
+      choline: parseDouble(json['choline'] ?? json['colina']),
 
       // Ácidos Grasos
-      omega6: parseDouble(json['omega_6']),
-      omega3: parseDouble(json['omega_3']),
-      polyunsaturatedFats: parseDouble(json['grasas_poliinsaturadas']),
-      monounsaturatedFats: parseDouble(json['grasas_monoinsaturadas']),
-      saturatedFats: parseDouble(json['grasas_saturadas']),
+      omega6: parseDouble(json['omega6']),
+      omega3: parseDouble(json['omega3']),
+      polyFat: parseDouble(json['polyFat'] ?? json['poliinsaturadas']),
+      monoFat: parseDouble(json['monoFat'] ?? json['monoinsaturadas']),
+      satFat: parseDouble(json['satFat'] ?? json['saturadas']),
     );
   }
 }

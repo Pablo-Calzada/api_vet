@@ -17,18 +17,20 @@ class ClientService {
     }
   }
 
-  // Envía un cliente nuevo
-  static Future<bool> createClient(String name, String email, String phone) async {
+  // --- FUNCIÓN UNIFICADA PARA CREAR CLIENTE (Usando tu ApiService) ---
+  static Future<bool> createClient(Map<String, dynamic> clientData) async {
     try {
-      final response = await ApiService.instance.post('/clients', data: {
-        'name': name,
-        'email': email,
-        'phone': phone,
-      });
-      return response.statusCode == 200 || response.statusCode == 201;
+      // Tu ApiService ya le inyecta el token y hace la magia, le pasamos el Map directo
+      final response = await ApiService.instance.post('/clients', data: clientData);
+      
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return true;
+      } else {
+        throw Exception('Rechazado por el servidor');
+      }
     } catch (e) {
       print('Error al crear cliente: $e');
-      return false;
+      throw Exception(e.toString()); // Lanzamos el error para que la ventana emergente lo avise
     }
   }
 
@@ -43,6 +45,7 @@ class ClientService {
     }
   }
 
+  // Obtiene las mascotas de un cliente específico
   static Future<List<dynamic>> getClientPets(int clientId) async {
     try {
         final response = await ApiService.instance.get('/pets', queryParameters: {
@@ -54,7 +57,7 @@ class ClientService {
         }
         return [];
     } catch (e) {
-        print('Erro al obtener mascotas: $e');
+        print('Error al obtener mascotas: $e');
         return [];
     }
   }
