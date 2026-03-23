@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'dart:math'; // Importante para la fórmula de las calorías
+import 'dart:math';
 import 'formulator_screen.dart';
+import 'diet_detail_screen.dart';
+import '../models/pet.dart';
+import '../models/nutrition_plan.dart';
+import '../services/nutrition_service.dart';
 
 class PetDetailScreen extends StatefulWidget {
   final dynamic client;
@@ -13,6 +17,10 @@ class PetDetailScreen extends StatefulWidget {
 }
 
 class _PetDetailScreenState extends State<PetDetailScreen> {
+  // Variables de estado para las dietas reales
+  List<NutritionPlan> _petPlans = [];
+  bool _isLoadingPlans = true;
+
   final List<Map<String, dynamic>> _medicalHistory = [
     {
       'icon': Icons.warning_amber_rounded,
@@ -33,6 +41,41 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
       'content': 'Realizada el 15/02/2026. Valores hepáticos y renales dentro de la normalidad.',
     },
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDietPlans();
+  }
+
+  // Helper seguro para obtener el ID de la mascota
+  int _getPetId() {
+    if (widget.pet == null) return 0;
+    if (widget.pet is Map) return widget.pet['id'] ?? 0;
+    try { return widget.pet.id ?? 0; } catch (_) { return 0; }
+  }
+
+  // MOTOR DE DESCARGA DE DIETAS DESDE LARAVEL
+  Future<void> _loadDietPlans() async {
+    setState(() => _isLoadingPlans = true);
+    
+    int petId = _getPetId();
+    if (petId > 0) {
+      try {
+        final plans = await NutritionService.getPetPlans(petId);
+        if (mounted) {
+          setState(() {
+            _petPlans = plans;
+            _isLoadingPlans = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) setState(() => _isLoadingPlans = false);
+      }
+    } else {
+      if (mounted) setState(() => _isLoadingPlans = false);
+    }
+  }
 
   void _deleteRecord(int index) {
     showDialog(
@@ -113,7 +156,6 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
       return null;
     }
 
-    // Función exclusiva para leer números sin que Flutter se cuelgue
     double parseDoubleSafely(dynamic value) {
       if (value == null) return 0.0;
       if (value is num) return value.toDouble();
@@ -126,10 +168,7 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
     final String petBreed = getVal(widget.pet, 'raza', 'breed') ?? 'Desconocida';
     final String petSpecies = getVal(widget.pet, 'especie', 'species') ?? 'Desconocida';
     
-    // Leemos el peso exacto (Si viene nulo o da error, ponemos 0.0)
     final double exactWeight = parseDoubleSafely(getVal(widget.pet, 'peso', 'weight'));
-
-    // Cálculo del RER (Requerimiento Energético en Reposo): 70 * Peso^0.75
     final double rer = exactWeight > 0 ? (70 * pow(exactWeight, 0.75)).toDouble() : 0.0;
 
     return Scaffold(
@@ -153,7 +192,7 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
                   children: [
                     Expanded(flex: 1, child: _buildMedicalSection()),
                     const SizedBox(width: 30),
-                    Expanded(flex: 1, child: _buildNutritionSection(rer)), // Pasamos el cálculo al panel derecho
+                    Expanded(flex: 1, child: _buildNutritionSection(rer)), 
                   ],
                 ),
               ],
@@ -224,12 +263,6 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
   }
 
   Widget _buildNutritionSection(double rer) {
-    // Dietas de prueba simuladas (hasta que conectemos con Laravel)
-    final List<Map<String, String>> _savedDiets = [
-      {'name': 'Dieta Pollo y Zanahoria', 'date': '18/03/2026', 'kcal': '650 kcal'},
-      {'name': 'Dieta Transición Pescado', 'date': '05/02/2026', 'kcal': '610 kcal'},
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -270,35 +303,78 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
 
         const SizedBox(height: 24),
 
-        // HISTORIAL DE DIETAS
         const Text('Dietas Formuladas', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
-        ..._savedDiets.map((dieta) => Card(
-          color: const Color(0xFF1E1E1E),
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Colors.black26, child: Icon(Icons.receipt_long, color: Colors.amber)),
-            title: Text(dieta['name']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            subtitle: Text('Formulada el ${dieta['date']} | ${dieta['kcal']}', style: const TextStyle(color: Colors.white54)),
-            trailing: IconButton(
-              icon: const Icon(Icons.remove_red_eye, color: Colors.amber),
-              onPressed: () {
-                // TODO: Abrir el Formulador en modo "Ver/Editar"
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Abriendo dieta...')));
-              },
-            ),
-          ),
-        )).toList(),
+        
+        _isLoadingPlans 
+          ? const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: Colors.amber)))
+          : _petPlans.isEmpty 
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text('Este paciente no tiene dietas formuladas todavía.', style: TextStyle(color: Colors.white54, fontStyle: FontStyle.italic)),
+              )
+            : Column(
+                children: _petPlans.map((plan) => Card(
+                  color: const Color(0xFF1E1E1E),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: const CircleAvatar(backgroundColor: Colors.black26, child: Icon(Icons.receipt_long, color: Colors.amber)),
+                    title: Text(plan.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    subtitle: Text('Formulada el ${plan.date}', style: const TextStyle(color: Colors.white54)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // BOTÓN REFORMULAR / EDITAR
+                        IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.lightBlue),
+                          tooltip: 'Reformular esta dieta',
+                          onPressed: () async {
+                            final result = await Navigator.push(context, MaterialPageRoute(
+                              builder: (context) => FormulatorScreen(pet: widget.pet, existingPlan: plan)
+                            ));
+                            if (result == true) {
+                              _loadDietPlans();
+                            }
+                          },
+                        ),
+                        // BOTÓN VER INFORME
+                        IconButton(
+                          icon: const Icon(Icons.remove_red_eye, color: Colors.amber),
+                          tooltip: 'Ver informe detallado',
+                          onPressed: () {
+                            Pet realPet;
+                            if (widget.pet is Pet) {
+                              realPet = widget.pet;
+                            } else if (widget.pet is Map<String, dynamic>) {
+                              realPet = Pet.fromJson(widget.pet);
+                            } else {
+                              realPet = Pet(id: _getPetId(), name: 'Paciente', species: 'canine', breed: '', weight: 0.0);
+                            }
+
+                            Navigator.push(context, MaterialPageRoute(
+                              builder: (context) => DietDetailScreen(pet: realPet, plan: plan)
+                            ));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+              ),
 
         const SizedBox(height: 24),
 
-        // BOTÓN CREAR NUEVA DIETA
         SizedBox(
           width: double.infinity,
           height: 60,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => FormulatorScreen(pet: widget.pet))),
+            onPressed: () async {
+              final result = await Navigator.push(context, MaterialPageRoute(builder: (context) => FormulatorScreen(pet: widget.pet)));
+              if (result == true) {
+                _loadDietPlans();
+              }
+            },
             icon: const Icon(Icons.calculate, size: 28),
             label: const Text('FORMULAR NUEVA DIETA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 1.5)),
           ),

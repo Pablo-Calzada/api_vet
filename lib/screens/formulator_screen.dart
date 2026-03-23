@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
+import 'package:fl_chart/fl_chart.dart';
 import '../models/ingredient.dart';
 import '../services/ingredient_service.dart';
-import '../services/diet_service.dart';
+import '../services/nutrition_service.dart';
 
 class RecipeItem {
   final Ingredient ingredient;
@@ -11,7 +13,7 @@ class RecipeItem {
 
 class FormulatorScreen extends StatefulWidget {
   final dynamic pet; 
-  final dynamic existingPlan;
+  final dynamic existingPlan; // ¡Ahora usaremos esta variable!
 
   const FormulatorScreen({Key? key, this.pet, this.existingPlan}) : super(key: key);
 
@@ -24,6 +26,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
   List<RecipeItem> _currentRecipe = [];
   bool _isLoading = true;
   bool _isSavingDiet = false; 
+  String _originalPlanName = ''; // Guardará el nombre original si estamos editando
 
   @override
   void initState() {
@@ -38,6 +41,59 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
         _availableIngredients = ingredients;
         _isLoading = false;
       });
+      
+      // NUEVO: Si nos pasan un plan existente, lo cargamos automáticamente
+      if (widget.existingPlan != null) {
+        _loadExistingPlan();
+      }
+    }
+  }
+
+  // NUEVO: MOTOR DE LECTURA DE DIETAS PREVIAS
+  void _loadExistingPlan() {
+    try {
+      List<dynamic> items = [];
+      String planName = '';
+
+      if (widget.existingPlan is Map) {
+        items = widget.existingPlan['items'] ?? [];
+        planName = widget.existingPlan['name'] ?? '';
+      } else {
+        items = widget.existingPlan.items ?? [];
+        planName = widget.existingPlan.name ?? '';
+      }
+
+      List<RecipeItem> loadedRecipe = [];
+
+      for (var item in items) {
+        int ingId = 0;
+        double qty = 0.0;
+
+        if (item is Map) {
+          ingId = item['ingredient_id'] ?? 0;
+          qty = double.tryParse(item['quantity'].toString()) ?? 0.0;
+        }
+
+        try {
+          final ing = _availableIngredients.firstWhere((i) => i.id == ingId);
+          loadedRecipe.add(RecipeItem(ingredient: ing, grams: qty));
+        } catch (e) {
+          // Si por alguna razón el ingrediente fue borrado de la BD general, se salta.
+        }
+      }
+
+      if (loadedRecipe.isNotEmpty) {
+        setState(() {
+          _currentRecipe = loadedRecipe;
+          _originalPlanName = planName;
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dieta base cargada correctamente'), backgroundColor: Colors.green)
+        );
+      }
+    } catch (e) {
+      print("Error al cargar plan existente: $e");
     }
   }
 
@@ -62,7 +118,6 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     });
   }
 
-  // Helper para sacar el nombre del paciente en cualquier parte del código
   String _getPetName() {
     try {
       if (widget.pet != null) return widget.pet.name ?? widget.pet.nombre ?? "PACIENTE";
@@ -72,9 +127,13 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     return "PACIENTE";
   }
 
-  // 1. VENTANA EMERGENTE PARA PEDIR EL NOMBRE DE LA DIETA
   void _promptSaveDiet() {
-    final TextEditingController nameController = TextEditingController(text: 'Dieta de ${_getPetName()}');
+    // Si estamos editando, sugerimos el nombre original con un distintivo
+    String defaultName = _originalPlanName.isNotEmpty 
+        ? '$_originalPlanName (Copia)' 
+        : 'Dieta de ${_getPetName()}';
+
+    final TextEditingController nameController = TextEditingController(text: defaultName);
 
     showDialog(
       context: context,
@@ -117,8 +176,8 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El nombre no puede estar vacío'), backgroundColor: Colors.redAccent));
                   return;
                 }
-                Navigator.pop(context); // Cerramos el modal
-                _executeSaveDiet(dietName); // Disparamos el guardado real
+                Navigator.pop(context); 
+                _executeSaveDiet(dietName); 
               },
               child: const Text('CONFIRMAR', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
@@ -128,7 +187,6 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     );
   }
 
-  // 2. EL MOTOR DE GUARDADO REAL EN LARAVEL
   Future<void> _executeSaveDiet(String dietName) async {
     setState(() => _isSavingDiet = true);
 
@@ -141,27 +199,25 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
 
       if (petId == 0) throw Exception("Error: No se ha detectado el ID del paciente.");
 
-      final totalEnergy = _calculateTotal((i) => i.calories);
-      final recipePayload = _currentRecipe.map((item) => {
+      final payloadItems = _currentRecipe.map((item) => {
         'ingredient_id': item.ingredient.id,
-        'name': item.ingredient.name,
-        'grams': item.grams
+        'quantity': item.grams
       }).toList();
 
       final dataToSave = {
         'pet_id': petId,
-        'name': dietName, // ¡Usamos el nombre personalizado!
-        'total_kcal': totalEnergy,
-        'recipe': recipePayload
+        'name': dietName,
+        'notes': '', 
+        'items': payloadItems 
       };
 
-      await DietService.saveDiet(dataToSave);
+      await NutritionService.savePlan(dataToSave);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('¡Dieta guardada con éxito en la base de datos!'), backgroundColor: Colors.green)
+          const SnackBar(content: Text('¡Dieta formulada con éxito!'), backgroundColor: Colors.green)
         );
-        Navigator.pop(context); 
+        Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
@@ -174,11 +230,55 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     }
   }
 
+  Widget _buildLegendItem(Color color, String text) {
+    return Row(
+      children: [
+        Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String petName = _getPetName();
     final double totalWeight = _currentRecipe.fold(0.0, (sum, item) => sum + item.grams);
     final double totalEnergy = _calculateTotal((i) => i.calories);
+
+    final double totalCa = _calculateTotal((i) => i.calcium);
+    final double totalP = _calculateTotal((i) => i.phosphorus);
+    final double caPRatio = totalP > 0 ? totalCa / totalP : 0.0;
+    
+    Color ratioColor = Colors.white54;
+    if (caPRatio > 0) {
+      ratioColor = (caPRatio >= 1.1 && caPRatio <= 1.5) ? Colors.greenAccent : Colors.redAccent;
+    }
+
+    double petWeight = 0.0;
+    try {
+      if (widget.pet is Map) {
+        petWeight = (widget.pet['weight'] ?? widget.pet['peso'] ?? 0.0).toDouble();
+      } else if (widget.pet != null) {
+        petWeight = (widget.pet.weight ?? 0.0).toDouble();
+      }
+    } catch (_) {}
+    
+    final double rer = petWeight > 0 ? (70 * pow(petWeight, 0.75)).toDouble() : 0.0;
+    final double energyPercentage = rer > 0 ? (totalEnergy / rer) : 0.0;
+
+    final double totalProteinGrams = _calculateTotal((i) => i.protein);
+    final double totalFatGrams = _calculateTotal((i) => i.fat);
+    
+    final double proteinKcal = totalProteinGrams * 4.0;
+    final double fatKcal = totalFatGrams * 9.0;
+    final double carbsKcal = max(0, totalEnergy - (proteinKcal + fatKcal));
+
+    final double totalCalculatedKcal = proteinKcal + fatKcal + carbsKcal;
+    
+    final double proteinPct = totalCalculatedKcal > 0 ? (proteinKcal / totalCalculatedKcal) * 100 : 0;
+    final double fatPct = totalCalculatedKcal > 0 ? (fatKcal / totalCalculatedKcal) * 100 : 0;
+    final double carbsPct = totalCalculatedKcal > 0 ? (carbsKcal / totalCalculatedKcal) * 100 : 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
@@ -195,182 +295,279 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
       ),
       body: _isLoading 
         ? const Center(child: CircularProgressIndicator(color: Colors.amber))
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // PANEL IZQUIERDO: LA RECETA
-              Expanded(
-                flex: 3,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(border: Border(right: BorderSide(color: Colors.white12, width: 2))),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        : Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100), 
+              child: Padding(
+                padding: const EdgeInsets.all(24.0), 
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Ingredientes de la Dieta', style: TextStyle(color: Colors.amber, fontSize: 24, fontWeight: FontWeight.bold)),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
-                            icon: const Icon(Icons.add),
-                            label: const Text('AÑADIR INGREDIENTE'),
-                            onPressed: _showIngredientPicker,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Ingredientes de la Dieta', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle, color: Colors.amber), 
+                                onPressed: _showIngredientPicker
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          if (_currentRecipe.isEmpty)
+                            const Expanded(child: Center(child: Text('La receta está vacía.\nAñade ingredientes para empezar.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 16)))),
+                          
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: _currentRecipe.length,
+                              itemBuilder: (context, index) {
+                                final item = _currentRecipe[index];
+                                return Card(
+                                  color: const Color(0xFF1E1E1E),
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Row(
+                                      children: [
+                                        IconButton(icon: const Icon(Icons.delete, color: Colors.redAccent), onPressed: () => _removeIngredient(index)),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(item.ingredient.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                                              Text(item.ingredient.category, style: const TextStyle(color: Colors.white54, fontSize: 14)),
+                                            ],
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: 100,
+                                          child: TextFormField(
+                                            // Clave única necesaria para que se recargue el valor si re-formulamos
+                                            key: ValueKey('${item.ingredient.id}_${item.grams}'), 
+                                            initialValue: item.grams.toStringAsFixed(0),
+                                            keyboardType: TextInputType.number,
+                                            style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold),
+                                            decoration: const InputDecoration(
+                                              suffixText: 'g', 
+                                              suffixStyle: TextStyle(color: Colors.white54), 
+                                              isDense: true, 
+                                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                              filled: true, 
+                                              fillColor: Colors.black, 
+                                              border: OutlineInputBorder()
+                                            ),
+                                            onChanged: (value) => setState(() => item.grams = double.tryParse(value) ?? 0.0),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ],
                       ),
-                      const Divider(color: Colors.white24, height: 30, thickness: 2),
-                      if (_currentRecipe.isEmpty)
-                        const Expanded(child: Center(child: Text('La receta está vacía.\nAñade ingredientes para empezar a formular.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 18)))),
-                      Expanded(
-                        child: ListView.builder(
-                          itemCount: _currentRecipe.length,
-                          itemBuilder: (context, index) {
-                            final item = _currentRecipe[index];
-                            return Card(
-                              color: const Color(0xFF1E1E1E),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12.0),
-                                child: Row(
+                    ),
+
+                    const SizedBox(width: 30), 
+
+                    Expanded(
+                      flex: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.bar_chart, color: Colors.amber),
+                              SizedBox(width: 10),
+                              Text('Análisis Nutricional', style: TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white12)),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                                   children: [
-                                    IconButton(icon: const Icon(Icons.delete, color: Colors.redAccent), onPressed: () => _removeIngredient(index)),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(item.ingredient.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                                          Text(item.ingredient.category, style: const TextStyle(color: Colors.white54, fontSize: 14)),
-                                        ],
-                                      ),
+                                    Column(
+                                      children: [
+                                        const Row(children: [Icon(Icons.bolt, color: Colors.amber, size: 20), SizedBox(width: 8), Text('Energía', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold))]),
+                                        const SizedBox(height: 12),
+                                        Text('${totalEnergy.toStringAsFixed(0)} kcal', style: const TextStyle(color: Colors.amber, fontSize: 24, fontWeight: FontWeight.bold)),
+                                      ],
                                     ),
-                                    SizedBox(
-                                      width: 120,
-                                      child: TextFormField(
-                                        initialValue: item.grams.toStringAsFixed(0),
-                                        keyboardType: TextInputType.number,
-                                        style: const TextStyle(color: Colors.amber, fontSize: 20, fontWeight: FontWeight.bold),
-                                        decoration: const InputDecoration(suffixText: 'g', suffixStyle: TextStyle(color: Colors.white54), filled: true, fillColor: Colors.black, border: OutlineInputBorder()),
-                                        onChanged: (value) => setState(() => item.grams = double.tryParse(value) ?? 0.0),
-                                      ),
+                                    Container(width: 1, height: 50, color: Colors.white12),
+                                    Column(
+                                      children: [
+                                        const Row(children: [Icon(Icons.scale, color: Colors.amber, size: 20), SizedBox(width: 8), Text('Ración', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold))]),
+                                        const SizedBox(height: 12),
+                                        Text('${totalWeight.toStringAsFixed(0)} g', style: const TextStyle(color: Colors.amber, fontSize: 24, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
+                                    Container(width: 1, height: 50, color: Colors.white12),
+                                    Column(
+                                      children: [
+                                        const Row(children: [Icon(Icons.balance, color: Colors.amber, size: 20), SizedBox(width: 8), Text('Ca:P', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold))]),
+                                        const SizedBox(height: 12),
+                                        Text(caPRatio > 0 ? caPRatio.toStringAsFixed(2) : '0.00', style: TextStyle(color: ratioColor, fontSize: 24, fontWeight: FontWeight.bold)),
+                                      ],
                                     ),
                                   ],
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // PANEL DERECHO: MATRIZ NUTRICIONAL Y BOTÓN DE GUARDAR
-              Expanded(
-                flex: 3,
-                child: Container(
-                  color: const Color(0xFF1E1E1E),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: const BoxDecoration(color: Color(0xFF2C2C2C), border: Border(bottom: BorderSide(color: Colors.amber, width: 2))),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            Column(
-                              children: [
-                                const Text('Energía Total', style: TextStyle(color: Colors.white54, fontSize: 16)),
-                                Text('${totalEnergy.toStringAsFixed(0)} kcal', style: const TextStyle(color: Colors.orange, fontSize: 28, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 20),
+                                
+                                if (rer > 0) ...[
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text('Cobertura RER', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                      Text('${(energyPercentage * 100).toStringAsFixed(1)}% de ${rer.toStringAsFixed(0)} kcal', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: LinearProgressIndicator(
+                                      value: energyPercentage.clamp(0.0, 1.0),
+                                      minHeight: 8,
+                                      backgroundColor: Colors.black26,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        energyPercentage > 1.1 ? Colors.redAccent : (energyPercentage >= 0.9 ? Colors.greenAccent : Colors.amber)
+                                      ),
+                                    ),
+                                  ),
+                                ] else ...[
+                                  const Text('Falta el peso del paciente para calcular el RER', style: TextStyle(color: Colors.white38, fontSize: 12, fontStyle: FontStyle.italic)),
+                                ],
                               ],
                             ),
-                            Container(width: 2, height: 40, color: Colors.white12),
-                            Column(
-                              children: [
-                                const Text('Peso de Ración', style: TextStyle(color: Colors.white54, fontSize: 16)),
-                                Text('${totalWeight.toStringAsFixed(0)} g', style: const TextStyle(color: Colors.amber, fontSize: 28, fontWeight: FontWeight.bold)),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            const Text('Desglose sobre Materia Fresca', style: TextStyle(color: Colors.white54, fontStyle: FontStyle.italic)),
-                            const SizedBox(height: 16),
-                            _buildExpandableSection('Macros (%)', [
-                              {'name': 'Proteína Bruta', 'value': _calculateTotal((i) => i.protein), 'unit': 'g'},
-                              {'name': 'Grasa Bruta', 'value': _calculateTotal((i) => i.fat), 'unit': 'g'},
-                              {'name': 'Humedad', 'value': _calculateTotal((i) => i.moisture), 'unit': '%'},
-                              {'name': 'Cenizas', 'value': _calculateTotal((i) => i.ash), 'unit': '%'},
-                              {'name': 'Fibra Bruta', 'value': _calculateTotal((i) => i.fiber), 'unit': '%'},
-                            ]),
-                            _buildExpandableSection('Aminoácidos Esenciales (mg)', [
-                              {'name': 'Lisina', 'value': _calculateTotal((i) => i.lysine), 'unit': 'mg'},
-                              {'name': 'Leucina', 'value': _calculateTotal((i) => i.leucine), 'unit': 'mg'},
-                            ]),
-                            _buildExpandableSection('Minerales (mg)', [
-                              {'name': 'Calcio', 'value': _calculateTotal((i) => i.calcium), 'unit': 'mg'},
-                              {'name': 'Fósforo', 'value': _calculateTotal((i) => i.phosphorus), 'unit': 'mg'},
-                            ]),
-                            _buildExpandableSection('Vitaminas (mg/mcg)', [
-                              {'name': 'Vitamina A', 'value': _calculateTotal((i) => i.vitA), 'unit': 'UI'},
-                              {'name': 'Vitamina D3', 'value': _calculateTotal((i) => i.vitD3), 'unit': 'UI'},
-                            ]),
-                            _buildExpandableSection('Ácidos Grasos (g/mg)', [
-                              {'name': 'Omega-3', 'value': _calculateTotal((i) => i.omega3), 'unit': 'g'},
-                              {'name': 'Omega-6', 'value': _calculateTotal((i) => i.omega6), 'unit': 'g'},
-                            ]),
-                          ],
-                        ),
-                      ),
-                      
-                      // BOTÓN FUNCIONAL DE GUARDAR DIETA (Ahora lanza el prompt)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF2C2C2C),
-                          border: Border(top: BorderSide(color: Colors.white12)),
-                        ),
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.amber, 
-                            foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(vertical: 20),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
                           ),
-                          onPressed: _currentRecipe.isEmpty || _isSavingDiet ? null : _promptSaveDiet,
-                          icon: _isSavingDiet 
-                              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
-                              : const Icon(Icons.save, size: 28),
-                          label: Text(_isSavingDiet ? 'GUARDANDO...' : 'GUARDAR DIETA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-                        ),
-                      )
-                    ],
-                  ),
+                          const SizedBox(height: 16),
+
+                          if (totalEnergy > 0)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              margin: const EdgeInsets.only(bottom: 16),
+                              decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white12)),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 120,
+                                    height: 120,
+                                    child: PieChart(
+                                      PieChartData(
+                                        sectionsSpace: 2,
+                                        centerSpaceRadius: 30,
+                                        sections: [
+                                          PieChartSectionData(color: Colors.lightBlue, value: proteinPct, title: '${proteinPct.toStringAsFixed(0)}%', radius: 20, titleStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                          PieChartSectionData(color: Colors.redAccent, value: fatPct, title: '${fatPct.toStringAsFixed(0)}%', radius: 20, titleStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                          PieChartSectionData(color: Colors.amber, value: carbsPct, title: '${carbsPct.toStringAsFixed(0)}%', radius: 20, titleStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 24),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        _buildLegendItem(Colors.lightBlue, 'Proteína (${proteinPct.toStringAsFixed(1)}%)'),
+                                        const SizedBox(height: 8),
+                                        _buildLegendItem(Colors.redAccent, 'Grasa (${fatPct.toStringAsFixed(1)}%)'),
+                                        const SizedBox(height: 8),
+                                        _buildLegendItem(Colors.amber, 'Carbs/Otros (${carbsPct.toStringAsFixed(1)}%)'),
+                                      ],
+                                    ),
+                                  )
+                                ],
+                              ),
+                            ),
+
+                          const Text('Desglose sobre Materia Fresca', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 10),
+                          
+                          Expanded(
+                            child: ListView(
+                              children: [
+                                _buildExpandableSection('Macros (%)', [
+                                  {'name': 'Proteína Bruta', 'value': _calculateTotal((i) => i.protein), 'unit': 'g'},
+                                  {'name': 'Grasa Bruta', 'value': _calculateTotal((i) => i.fat), 'unit': 'g'},
+                                  {'name': 'Humedad', 'value': _calculateTotal((i) => i.moisture), 'unit': '%'},
+                                  {'name': 'Cenizas', 'value': _calculateTotal((i) => i.ash), 'unit': '%'},
+                                  {'name': 'Fibra Bruta', 'value': _calculateTotal((i) => i.fiber), 'unit': '%'},
+                                ]),
+                                _buildExpandableSection('Aminoácidos Esenciales (mg)', [
+                                  {'name': 'Lisina', 'value': _calculateTotal((i) => i.lysine), 'unit': 'mg'},
+                                  {'name': 'Leucina', 'value': _calculateTotal((i) => i.leucine), 'unit': 'mg'},
+                                ]),
+                                _buildExpandableSection('Minerales (mg)', [
+                                  {'name': 'Calcio', 'value': _calculateTotal((i) => i.calcium), 'unit': 'mg'},
+                                  {'name': 'Fósforo', 'value': _calculateTotal((i) => i.phosphorus), 'unit': 'mg'},
+                                ]),
+                                _buildExpandableSection('Vitaminas (mg/mcg)', [
+                                  {'name': 'Vitamina A', 'value': _calculateTotal((i) => i.vitA), 'unit': 'UI'},
+                                  {'name': 'Vitamina D3', 'value': _calculateTotal((i) => i.vitD3), 'unit': 'UI'},
+                                ]),
+                                _buildExpandableSection('Ácidos Grasos (g/mg)', [
+                                  {'name': 'Omega-3', 'value': _calculateTotal((i) => i.omega3), 'unit': 'g'},
+                                  {'name': 'Omega-6', 'value': _calculateTotal((i) => i.omega6), 'unit': 'g'},
+                                ]),
+                              ],
+                            ),
+                          ),
+                          
+                          const SizedBox(height: 16),
+
+                          SizedBox(
+                            width: double.infinity,
+                            height: 60,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.amber, 
+                                foregroundColor: Colors.black,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+                              ),
+                              onPressed: _currentRecipe.isEmpty || _isSavingDiet ? null : _promptSaveDiet,
+                              icon: _isSavingDiet 
+                                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
+                                  : const Icon(Icons.save, size: 28),
+                              label: Text(_isSavingDiet ? 'GUARDANDO...' : 'GUARDAR DIETA', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
     );
   }
 
   Widget _buildExpandableSection(String title, List<Map<String, dynamic>> items) {
     return Card(
-      color: const Color(0xFF2C2C2C),
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      color: const Color(0xFF1E1E1E),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          title: Text(title, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16)),
+          title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)), 
           iconColor: Colors.amber,
-          collapsedIconColor: Colors.white54,
+          collapsedIconColor: Colors.amber, 
           children: items.map((item) {
             double val = item['value'] as double;
             bool isZero = val == 0.0;
@@ -392,31 +589,109 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
   }
 
   void _showIngredientPicker() {
+    String searchQuery = '';
+    String selectedCategory = 'Todas';
+    final List<String> categories = ['Todas', 'Carnes', 'Huesos Carnosos / Carcasas', 'Pescados', 'Órganos', 'Vegetales', 'Suplementos'];
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF2C2C2C),
-        title: const Text('Seleccionar Ingrediente', style: TextStyle(color: Colors.amber)),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 400,
-          child: ListView.builder(
-            itemCount: _availableIngredients.length,
-            itemBuilder: (context, index) {
-              final ing = _availableIngredients[index];
-              return ListTile(
-                title: Text(ing.name, style: const TextStyle(color: Colors.white)),
-                subtitle: Text(ing.category, style: const TextStyle(color: Colors.white54)), 
-                trailing: const Icon(Icons.add_circle, color: Colors.amber),
-                onTap: () {
-                  _addIngredientToRecipe(ing);
-                  Navigator.pop(context);
-                },
-              );
-            },
-          ),
-        ),
-      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            
+            List<Ingredient> filteredList = _availableIngredients.where((ing) {
+              final matchesSearch = ing.name.toLowerCase().contains(searchQuery.toLowerCase());
+              final matchesCategory = selectedCategory == 'Todas' || ing.category == selectedCategory;
+              return matchesSearch && matchesCategory;
+            }).toList();
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFF2C2C2C),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              title: const Text('Añadir Ingrediente', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 550, 
+                child: Column(
+                  children: [
+                    TextField(
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'Buscar alimento...',
+                        hintStyle: const TextStyle(color: Colors.white54),
+                        prefixIcon: const Icon(Icons.search, color: Colors.amber),
+                        filled: true,
+                        fillColor: const Color(0xFF1E1E1E),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Colors.amber)),
+                      ),
+                      onChanged: (value) {
+                        setStateDialog(() => searchQuery = value); 
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: categories.map((cat) {
+                          final isSelected = selectedCategory == cat;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: ChoiceChip(
+                              label: Text(cat, style: TextStyle(color: isSelected ? Colors.black : Colors.white70, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                              selected: isSelected,
+                              selectedColor: Colors.amber,
+                              backgroundColor: const Color(0xFF1E1E1E),
+                              side: BorderSide(color: isSelected ? Colors.amber : Colors.white12),
+                              onSelected: (selected) {
+                                setStateDialog(() => selectedCategory = cat);
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Expanded(
+                      child: filteredList.isEmpty
+                        ? const Center(child: Text('No hay ingredientes que coincidan.', style: TextStyle(color: Colors.white54, fontStyle: FontStyle.italic)))
+                        : ListView.builder(
+                            itemCount: filteredList.length,
+                            itemBuilder: (context, index) {
+                              final ing = filteredList[index];
+                              return Card(
+                                color: const Color(0xFF1E1E1E),
+                                margin: const EdgeInsets.only(bottom: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  title: Text(ing.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                  subtitle: Text('${ing.category} | ${ing.calories} kcal/100g', style: const TextStyle(color: Colors.white54)), 
+                                  trailing: const Icon(Icons.add_circle, color: Colors.amber, size: 28),
+                                  onTap: () {
+                                    _addIngredientToRecipe(ing); 
+                                    Navigator.pop(context); 
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('CANCELAR', style: TextStyle(color: Colors.white54)),
+                ),
+              ],
+            );
+          }
+        );
+      },
     );
   }
 }

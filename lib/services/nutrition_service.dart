@@ -1,5 +1,6 @@
 import 'api_service.dart';
 import '../models/nutrition_plan.dart';
+import 'package:dio/dio.dart';
 
 class NutritionService {
   static Future<List<NutritionPlan>> getPetPlans(int petId) async {
@@ -16,7 +17,20 @@ class NutritionService {
     }
   }
 
-  // NUEVO: Función para eliminar dieta
+  // Función para guardar el plan nutricional
+  static Future<bool> savePlan(Map<String, dynamic> planData) async {
+    try {
+      final response = await ApiService.instance.post('/nutrition-plans', data: planData);
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      if (e is DioException && e.response != null) {
+        throw Exception('Error de Laravel: ${e.response?.data}');
+      }
+      throw Exception('Error al guardar la dieta: $e');
+    }
+  }
+
+  // Función para eliminar dieta
   static Future<bool> deletePlan(int planId) async {
     try {
       final response = await ApiService.instance.delete('/nutrition-plans/$planId');
