@@ -38,10 +38,14 @@ class ClientService {
   static Future<bool> deleteClient(int id) async {
     try {
       final response = await ApiService.instance.delete('/clients/$id');
-      return response.statusCode == 200 || response.statusCode == 204;
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return true;
+      } else {
+        throw Exception('El servidor rechazó la eliminación');
+      }
     } catch (e) {
       print('Error al eliminar cliente: $e');
-      return false;
+      throw Exception(e.toString()); // Lanzamos el error para que la UI se entere
     }
   }
 

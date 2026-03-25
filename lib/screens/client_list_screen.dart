@@ -38,6 +38,89 @@ class _ClientListScreenState extends State<ClientListScreen> {
     }
   }
 
+  // --- NUEVO: FUNCIÓN SEGURA PARA ELIMINAR CLIENTES ---
+  void _confirmDeleteClient(dynamic client, String clientName) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        bool isDeleting = false;
+
+        return StatefulBuilder(
+          builder: (context, setStateModal) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E1E1E),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15), 
+                side: const BorderSide(color: Colors.redAccent, width: 2)
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 30),
+                  SizedBox(width: 10),
+                  Text('Eliminar Cliente', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: Text(
+                '¿Estás absolutamente seguro de que deseas eliminar permanentemente a "$clientName"?\n\nEsta acción podría borrar también las mascotas y dietas asociadas y no se puede deshacer.',
+                style: const TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isDeleting ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('CANCELAR', style: TextStyle(color: Colors.white54)),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.redAccent, 
+                    foregroundColor: Colors.white
+                  ),
+                  onPressed: isDeleting ? null : () async {
+                    setStateModal(() => isDeleting = true);
+                    
+                    try {
+                      // Extraer el ID de forma segura
+                      int clientId = 0;
+                      if (client is Map) {
+                        clientId = client['id'] ?? 0;
+                      } else {
+                        try { clientId = client.id ?? 0; } catch (_) {}
+                      }
+
+                      if (clientId == 0) throw Exception("No se ha detectado el ID del cliente");
+
+                      // Conexión con Laravel (Asegúrate de que deleteClient existe en ClientService)
+                      await ClientService.deleteClient(clientId);
+
+                      if (mounted) {
+                        Navigator.pop(dialogContext); // Cierra el modal
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('"$clientName" ha sido eliminado.'), backgroundColor: Colors.green)
+                        );
+                        _loadClients(); // Recarga la lista para que desaparezca visualmente
+                      }
+                    } catch (e) {
+                      setStateModal(() => isDeleting = false);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: Colors.redAccent)
+                        );
+                      }
+                    }
+                  },
+                  icon: isDeleting 
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.delete_forever),
+                  label: const Text('ELIMINAR PERMANENTEMENTE', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          }
+        );
+      }
+    );
+  }
+
   // FORMULARIO MODAL PARA AÑADIR CLIENTE
   void _showAddClientDialog() {
     final _nameController = TextEditingController();
@@ -89,7 +172,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
                   onPressed: _isSaving ? null : () async {
-                    // Validación básica
                     if (_nameController.text.trim().isEmpty || _surnameController.text.trim().isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El Nombre y los Apellidos son obligatorios.'), backgroundColor: Colors.redAccent));
                       return;
@@ -98,7 +180,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
                     setStateModal(() => _isSaving = true);
 
                     try {
-                      // LLamada a Laravel
                       await ClientService.createClient({
                         'name': _nameController.text.trim(),
                         'surname': _surnameController.text.trim(),
@@ -106,9 +187,9 @@ class _ClientListScreenState extends State<ClientListScreen> {
                         'email': _emailController.text.trim(),
                       });
                       
-                      Navigator.pop(context); // Cerramos el modal
+                      Navigator.pop(context); 
                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('¡Cliente añadido con éxito!'), backgroundColor: Colors.green));
-                      _loadClients(); // Recargamos la lista automáticamente
+                      _loadClients(); 
                     } catch (e) {
                       setStateModal(() => _isSaving = false);
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent));
@@ -126,7 +207,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
     );
   }
 
-  // --- WIDGET PARA DIBUJAR LOS CAMPOS DE TEXTO ---
   Widget _buildTextField(TextEditingController controller, String label, IconData icon) {
     return TextField(
       controller: controller,
@@ -199,7 +279,19 @@ class _ClientListScreenState extends State<ClientListScreen> {
                                 padding: EdgeInsets.only(top: 4.0),
                                 child: Text('Ver mascotas y dietas', style: TextStyle(color: Colors.white54, fontSize: 14)),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios, color: Colors.amber, size: 16),
+                              // --- AHORA EL TRAILING TIENE EL BOTÓN DE BORRAR Y LA FLECHA ---
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                    tooltip: 'Eliminar Cliente',
+                                    onPressed: () => _confirmDeleteClient(client, clientName),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.arrow_forward_ios, color: Colors.amber, size: 16),
+                                ],
+                              ),
                               onTap: () {
                                 Navigator.push(context, MaterialPageRoute(builder: (context) => ClientDetailScreen(client: client)));
                               },

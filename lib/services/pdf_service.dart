@@ -58,9 +58,9 @@ class PdfService {
               // LISTA DE LA COMPRA / INGREDIENTES
               pw.Container(
                 padding: const pw.EdgeInsets.all(10),
-                decoration: pw.BoxDecoration(
+                decoration: const pw.BoxDecoration(
                   color: PdfColors.grey100,
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                  borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
                 ),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -91,7 +91,9 @@ class PdfService {
               pw.Text('INSTRUCCIONES:', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 5),
               pw.Text(
-                plan.notes.isNotEmpty ? plan.notes : 'Sirva los ingredientes según las indicaciones de su nutricionista veterinario. Mantenga siempre agua fresca a disposición del animal.',
+                plan.notes.isNotEmpty 
+                    ? plan.notes 
+                    : 'Sirva los ingredientes según las indicaciones de su nutricionista veterinario. Mantenga siempre agua fresca a disposición del animal.',
                 style: const pw.TextStyle(color: PdfColors.grey800),
               ),
 
@@ -110,7 +112,7 @@ class PdfService {
 
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Dieta_${pet.name}_${plan.date}.pdf',
+      name: 'Dieta_${pet.name.replaceAll(' ', '_')}_${plan.date.replaceAll('/', '-')}.pdf',
     );
   }
 }

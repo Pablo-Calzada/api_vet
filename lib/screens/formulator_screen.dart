@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:fl_chart/fl_chart.dart';
 import '../models/ingredient.dart';
+import '../models/pet.dart';
+import '../models/nutrition_plan.dart';
 import '../services/ingredient_service.dart';
 import '../services/nutrition_service.dart';
+import '../services/pdf_service.dart'; // Importación para el PDF
 
 class RecipeItem {
   final Ingredient ingredient;
@@ -13,7 +16,7 @@ class RecipeItem {
 
 class FormulatorScreen extends StatefulWidget {
   final dynamic pet; 
-  final dynamic existingPlan; // ¡Ahora usaremos esta variable!
+  final dynamic existingPlan; 
 
   const FormulatorScreen({Key? key, this.pet, this.existingPlan}) : super(key: key);
 
@@ -26,7 +29,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
   List<RecipeItem> _currentRecipe = [];
   bool _isLoading = true;
   bool _isSavingDiet = false; 
-  String _originalPlanName = ''; // Guardará el nombre original si estamos editando
+  String _originalPlanName = ''; 
 
   @override
   void initState() {
@@ -42,14 +45,12 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
         _isLoading = false;
       });
       
-      // NUEVO: Si nos pasan un plan existente, lo cargamos automáticamente
       if (widget.existingPlan != null) {
         _loadExistingPlan();
       }
     }
   }
 
-  // NUEVO: MOTOR DE LECTURA DE DIETAS PREVIAS
   void _loadExistingPlan() {
     try {
       List<dynamic> items = [];
@@ -78,7 +79,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
           final ing = _availableIngredients.firstWhere((i) => i.id == ingId);
           loadedRecipe.add(RecipeItem(ingredient: ing, grams: qty));
         } catch (e) {
-          // Si por alguna razón el ingrediente fue borrado de la BD general, se salta.
+          // Ignorar ingredientes que ya no existan
         }
       }
 
@@ -127,8 +128,108 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     return "PACIENTE";
   }
 
+  // --- FASE 6: ASISTENTE INTELIGENTE CLINICO ---
+  void _evaluateDiet() {
+    if (_currentRecipe.isEmpty) return;
+
+    List<Map<String, dynamic>> alerts = [];
+
+    // 1. EVALUACIÓN DE ENERGÍA (RER)
+    final double totalEnergy = _calculateTotal((i) => i.calories);
+    double petWeight = 0.0;
+    try {
+      if (widget.pet is Map) petWeight = (widget.pet['weight'] ?? widget.pet['peso'] ?? 0.0).toDouble();
+      else if (widget.pet != null) petWeight = (widget.pet.weight ?? 0.0).toDouble();
+    } catch (_) {}
+    
+    final double rer = petWeight > 0 ? (70 * pow(petWeight, 0.75)).toDouble() : 0.0;
+
+    if (rer > 0) {
+      final double coverage = totalEnergy / rer;
+      if (coverage < 0.9) {
+        alerts.add({'icon': Icons.warning_amber_rounded, 'color': Colors.orange, 'text': 'Déficit calórico: La dieta cubre menos del 90% del RER. Añade más cantidad o ingredientes calóricos.'});
+      } else if (coverage > 1.1) {
+        alerts.add({'icon': Icons.warning_amber_rounded, 'color': Colors.redAccent, 'text': 'Exceso calórico: Supera el 110% del RER. Riesgo de sobrepeso.'});
+      } else {
+        alerts.add({'icon': Icons.check_circle, 'color': Colors.greenAccent, 'text': 'Energía óptima: La receta cubre el RER adecuadamente.'});
+      }
+    }
+
+    // 2. EVALUACIÓN RATIO Ca:P
+    final double totalCa = _calculateTotal((i) => i.calcium);
+    final double totalP = _calculateTotal((i) => i.phosphorus);
+    final double caPRatio = totalP > 0 ? totalCa / totalP : 0.0;
+
+    if (totalP == 0 && totalCa > 0) {
+       alerts.add({'icon': Icons.science, 'color': Colors.redAccent, 'text': 'Sin fósforo: No hay fósforo en la dieta para calcular el ratio Ca:P.'});
+    } else if (caPRatio < 1.1) {
+      alerts.add({'icon': Icons.science, 'color': Colors.redAccent, 'text': 'Ratio Ca:P muy bajo (${caPRatio.toStringAsFixed(2)}). Añade una fuente de calcio (hueso carnoso, cáscara de huevo, carbonato).'});
+    } else if (caPRatio > 1.5) {
+      alerts.add({'icon': Icons.science, 'color': Colors.orange, 'text': 'Ratio Ca:P alto (${caPRatio.toStringAsFixed(2)}). Exceso de calcio. Reduce los huesos o aumenta el fósforo (carne muscular).'});
+    } else {
+      alerts.add({'icon': Icons.check_circle, 'color': Colors.greenAccent, 'text': 'Ratio Ca:P perfecto (${caPRatio.toStringAsFixed(2)}). Equilibrio mineral óptimo.'});
+    }
+
+    // 3. EVALUACIÓN MACROS (Proteína y Grasa)
+    final double totalProtein = _calculateTotal((i) => i.protein);
+    final double totalFat = _calculateTotal((i) => i.fat);
+    final double proteinKcal = totalProtein * 4.0;
+    final double fatKcal = totalFat * 9.0;
+    final double totalMacrosKcal = proteinKcal + fatKcal + max(0, totalEnergy - (proteinKcal + fatKcal));
+
+    if (totalMacrosKcal > 0) {
+      final double proteinPct = (proteinKcal / totalMacrosKcal) * 100;
+      final double fatPct = (fatKcal / totalMacrosKcal) * 100;
+
+      if (proteinPct < 25) {
+        alerts.add({'icon': Icons.fitness_center, 'color': Colors.orange, 'text': 'Proteína baja (${proteinPct.toStringAsFixed(1)}%). Considera aumentar la cantidad de carne magra.'});
+      }
+      if (fatPct > 55) {
+        alerts.add({'icon': Icons.water_drop, 'color': Colors.redAccent, 'text': 'Grasa muy alta (${fatPct.toStringAsFixed(1)}%). Riesgo de pancreatitis o heces sueltas.'});
+      }
+    }
+
+    // MOSTRAR EL PANEL DE DIAGNÓSTICO
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E1E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: Colors.lightBlue, width: 2)),
+        title: const Row(
+          children: [
+            Icon(Icons.auto_awesome, color: Colors.lightBlue, size: 28),
+            SizedBox(width: 10),
+            Text('Asistente Clínico', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: alerts.map((a) => Padding(
+              padding: const EdgeInsets.only(bottom: 16.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(a['icon'], color: a['color'], size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(a['text'], style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.4))),
+                ],
+              ),
+            )).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('ENTENDIDO', style: TextStyle(color: Colors.lightBlue, fontWeight: FontWeight.bold)),
+          )
+        ],
+      )
+    );
+  }
+
   void _promptSaveDiet() {
-    // Si estamos editando, sugerimos el nombre original con un distintivo
     String defaultName = _originalPlanName.isNotEmpty 
         ? '$_originalPlanName (Copia)' 
         : 'Dieta de ${_getPetName()}';
@@ -187,14 +288,22 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     );
   }
 
+  // --- FUNCIÓN DE GUARDADO EN LARAVEL Y CONEXIÓN CON PDF ---
   Future<void> _executeSaveDiet(String dietName) async {
     setState(() => _isSavingDiet = true);
 
     try {
       int petId = 0;
+      double petWeight = 0.0;
+      
       try {
-        if (widget.pet is Map) { petId = widget.pet['id'] ?? 0; } 
-        else { petId = widget.pet.id ?? 0; }
+        if (widget.pet is Map) { 
+          petId = widget.pet['id'] ?? 0; 
+          petWeight = (widget.pet['weight'] ?? widget.pet['peso'] ?? 0.0).toDouble();
+        } else { 
+          petId = widget.pet.id ?? 0; 
+          petWeight = (widget.pet.weight ?? 0.0).toDouble();
+        }
       } catch (_) {}
 
       if (petId == 0) throw Exception("Error: No se ha detectado el ID del paciente.");
@@ -214,10 +323,83 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
       await NutritionService.savePlan(dataToSave);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('¡Dieta formulada con éxito!'), backgroundColor: Colors.green)
+        // MODAL PREMIUM DE ÉXITO Y PDF
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E1E1E),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: Colors.greenAccent, width: 2)),
+              title: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.greenAccent, size: 30),
+                  SizedBox(width: 10),
+                  Text('¡Dieta Guardada!', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: const Text(
+                'La formulación se ha guardado correctamente en el historial clínico del paciente.\n\n¿Deseas generar el informe en PDF ahora mismo?',
+                style: TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext); 
+                    Navigator.pop(context, true); 
+                  },
+                  child: const Text('VOLVER A LA FICHA', style: TextStyle(color: Colors.white54)),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
+                  onPressed: () async {
+                    Navigator.pop(dialogContext); // Cierra el modal de éxito
+                    
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Generando documento PDF...'), backgroundColor: Colors.amber)
+                    );
+
+                    try {
+                      // 1. Construimos el objeto Pet que pide tu PdfService
+                      Pet pdfPet;
+                      if (widget.pet is Pet) {
+                        pdfPet = widget.pet;
+                      } else if (widget.pet is Map<String, dynamic>) {
+                        pdfPet = Pet.fromJson(widget.pet);
+                      } else {
+                        pdfPet = Pet(id: petId, name: _getPetName(), species: 'canine', breed: 'Desconocida', weight: petWeight);
+                      }
+
+                      // 2. Construimos un NutritionPlan local para el PDF
+                      final String today = DateTime.now().toString().split(' ')[0];
+                      NutritionPlan pdfPlan = NutritionPlan(
+                        id: 0, petId: petId, name: dietName, date: today, notes: '', items: []
+                      );
+
+                      // 3. Formateamos los ingredientes tal y como los espera el PdfService
+                      List<Map<String, dynamic>> pdfItems = _currentRecipe.map((item) => {
+                        'ingredient': item.ingredient,
+                        'quantity': item.grams,
+                      }).toList();
+
+                      // 4. Disparamos el Generador
+                      await PdfService.generateAndPrintDiet(pdfPet, pdfPlan, pdfItems);
+                      
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error al crear PDF: $e'), backgroundColor: Colors.redAccent)
+                      );
+                    }
+                    
+                    Navigator.pop(context, true); // Vuelve a la ficha tras generar PDF
+                  },
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('GENERAR PDF', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          }
         );
-        Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
@@ -303,6 +485,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // --- PANEL IZQUIERDO: LA RECETA ---
                     Expanded(
                       flex: 1,
                       child: Column(
@@ -347,7 +530,6 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
                                         SizedBox(
                                           width: 100,
                                           child: TextFormField(
-                                            // Clave única necesaria para que se recargue el valor si re-formulamos
                                             key: ValueKey('${item.ingredient.id}_${item.grams}'), 
                                             initialValue: item.grams.toStringAsFixed(0),
                                             keyboardType: TextInputType.number,
@@ -377,6 +559,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
 
                     const SizedBox(width: 30), 
 
+                    // --- PANEL DERECHO: MATRIZ NUTRICIONAL Y BOTONES ---
                     Expanded(
                       flex: 1,
                       child: Column(
@@ -531,6 +714,24 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
                           
                           const SizedBox(height: 16),
 
+                          // --- BOTÓN EVALUAR DIETA (ASISTENTE) ---
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.lightBlue,
+                                side: const BorderSide(color: Colors.lightBlue, width: 2),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+                              ),
+                              onPressed: _currentRecipe.isEmpty ? null : _evaluateDiet,
+                              icon: const Icon(Icons.auto_awesome, size: 24),
+                              label: const Text('EVALUAR DIETA', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // --- BOTÓN GUARDAR DIETA ---
                           SizedBox(
                             width: double.infinity,
                             height: 60,
@@ -588,6 +789,7 @@ class _FormulatorScreenState extends State<FormulatorScreen> {
     );
   }
 
+  // MODAL AVANZADO DE INGREDIENTES CON BUSCADOR Y FILTROS
   void _showIngredientPicker() {
     String searchQuery = '';
     String selectedCategory = 'Todas';
