@@ -3,6 +3,7 @@ import '../services/client_service.dart';
 import 'dashboard_screen.dart';
 import 'ingredient_list_screen.dart';
 import 'client_detail_screen.dart'; 
+import 'profile_screen.dart'; // <-- Importamos la nueva pantalla de Perfil
 
 class ClientListScreen extends StatefulWidget {
   const ClientListScreen({Key? key}) : super(key: key);
@@ -38,7 +39,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
     }
   }
 
-  // --- NUEVO: FUNCIÓN SEGURA PARA ELIMINAR CLIENTES ---
+  // --- FUNCIÓN SEGURA PARA ELIMINAR CLIENTES ---
   void _confirmDeleteClient(dynamic client, String clientName) {
     showDialog(
       context: context,
@@ -79,7 +80,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
                     setStateModal(() => isDeleting = true);
                     
                     try {
-                      // Extraer el ID de forma segura
                       int clientId = 0;
                       if (client is Map) {
                         clientId = client['id'] ?? 0;
@@ -89,15 +89,14 @@ class _ClientListScreenState extends State<ClientListScreen> {
 
                       if (clientId == 0) throw Exception("No se ha detectado el ID del cliente");
 
-                      // Conexión con Laravel (Asegúrate de que deleteClient existe en ClientService)
                       await ClientService.deleteClient(clientId);
 
                       if (mounted) {
-                        Navigator.pop(dialogContext); // Cierra el modal
+                        Navigator.pop(dialogContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text('"$clientName" ha sido eliminado.'), backgroundColor: Colors.green)
                         );
-                        _loadClients(); // Recarga la lista para que desaparezca visualmente
+                        _loadClients(); 
                       }
                     } catch (e) {
                       setStateModal(() => isDeleting = false);
@@ -279,7 +278,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
                                 padding: EdgeInsets.only(top: 4.0),
                                 child: Text('Ver mascotas y dietas', style: TextStyle(color: Colors.white54, fontSize: 14)),
                               ),
-                              // --- AHORA EL TRAILING TIENE EL BOTÓN DE BORRAR Y LA FLECHA ---
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -327,6 +325,15 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 Text('NUTRICIONE', style: TextStyle(color: Colors.black, fontSize: 24, fontWeight: FontWeight.bold)),
               ],
             ),
+          ),
+          // --- ACCESO A MI PERFIL ---
+          ListTile(
+            leading: const Icon(Icons.person, color: Colors.amber),
+            title: const Text('Mi Perfil', style: TextStyle(color: Colors.white)),
+            onTap: () {
+              Navigator.pop(context); // Cierra el menú lateral
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen()));
+            },
           ),
           ListTile(
             leading: const Icon(Icons.dashboard, color: Colors.amber),

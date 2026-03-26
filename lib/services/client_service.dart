@@ -30,7 +30,7 @@ class ClientService {
       }
     } catch (e) {
       print('Error al crear cliente: $e');
-      throw Exception(e.toString()); // Lanzamos el error para que la ventana emergente lo avise
+      throw Exception(e.toString()); 
     }
   }
 
@@ -45,7 +45,7 @@ class ClientService {
       }
     } catch (e) {
       print('Error al eliminar cliente: $e');
-      throw Exception(e.toString()); // Lanzamos el error para que la UI se entere
+      throw Exception(e.toString()); 
     }
   }
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'pet_detail_screen.dart'; 
+import '../services/client_service.dart'; 
+import '../services/api_service.dart'; 
+import 'pet_detail_screen.dart'; // <-- ¡AQUÍ ESTÁ LA SOLUCIÓN!
 
 class ClientDetailScreen extends StatefulWidget {
   final dynamic client;
@@ -16,7 +18,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   @override
   void initState() {
     super.initState();
-    // 🔍 RADAR ACTIVADO: Esto imprimirá los datos exactos en tu terminal
     print('=================================');
     print('DATOS DEL CLIENTE RECIBIDOS:');
     print(widget.client);
@@ -53,7 +54,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
 
     if (widget.client != null) {
       if (widget.client is Map) {
-        // Red de arrastre para Mapas/JSON (Incluye objetos anidados 'user')
         clientName = widget.client['name'] ?? widget.client['nombre'] ?? 
                      (widget.client['user'] != null ? widget.client['user']['name'] : null) ?? 'Cliente sin nombre';
                      
